@@ -302,21 +302,23 @@ Values are typical, simplified for teaching.
 | Position | drag on the map | Config and Live |
 | **Stream rate** | **0.05–20 Mbps** | **Config only** |
 
-### Environment (proposal, under discussion)
+### Environment (decided 2026-12-01)
 - **Terrain elevation**: fixed by the map; drives line of sight, ridge shadow and diffraction.
 - **Land cover / clutter**: fixed per map area; extra loss for mesh radios (open/sea ≈0, forest ≈5–10 dB,
   urban ≈10–20 dB).
 - **Rain** 0–100 mm/h: the satellite links (Ku/Ka) and microwave above ≈10 GHz fade; UHF mesh unaffected.
 - **Fog / cloud** none / light / dense: matters mainly at mmWave (80 GHz microwave) and a little at Ka.
-- MVP proposal: rain and fog as **global** sliders; localized storm cells you can drag over an area later.
+- **Rain and fog are global sliders** (apply everywhere) and can be changed in **both Config and Live mode**
+  (weather isn't an operator decision; it's injected like an instructor's event). Localized storm cells you can
+  drag over an area: later.
 - Later: sea-surface reflection / ducting, ionosphere day/night (HF), interference / jamming.
 
 ### What can change when
 - **Fixed by the scenario**: map, satellite mode and slot/orbit, legal power limits per band.
 - **Config mode**: placing devices, IDs, descriptions, heights, bands, dish sizes, channel widths, asset
   membership, link types, stream speed, position markers.
-- **Live mode**: physical attributes — position (drag); environment is proposed for Live too (open, §7
-  Environment); later TX power, switching a device off (failure injection). Stream speed: Config only (decided).
+- **Live mode**: physical attributes — position (drag) and environment (rain, fog); later TX power, switching
+  a device off (failure injection). Stream speed: Config only.
 
 ---
 
@@ -429,7 +431,8 @@ Rough size: medium (≈10–15k lines), similar to Scanarr plus a map; a few ses
 - **Device budget** — decided (§3.2): fixed counts.
 - Decided: drag-to-move with no dragging limits; stream speed Config-only; LEO speed-up with countdown and
   comm window; dashboard contents (§6.2).
-- **Environmental parameters** (proposal under §7 Environment): which ones, global or per area, Config or Live.
+- Decided: environmental parameters (§7 Environment) — terrain and land cover fixed by the map; rain and fog
+  global, adjustable in Config and Live.
 - Which device settings the MVP panel exposes (rest default).
 - Where the simulation runs (browser vs Python backend), map rendering approach, propagation model details.
 - Reference test scenarios with expected results (acceptance tests).
