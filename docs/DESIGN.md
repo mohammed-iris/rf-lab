@@ -23,7 +23,7 @@ The app has **one main workspace, the Situation map**, plus **detail views** tha
 
 | View | Role |
 |---|---|
-| **Situation map** (main) | C2-style situational-awareness map. Place a command center, assets and relay devices on a fictional vector map; Run the simulation; watch streams, links, routes and events. |
+| **Situation map** (main) | C2-style situational-awareness map. Config mode: place and configure the command center, ground station, towers and assets on a fictional vector map. Live mode: drag nodes and watch the connections react, with a command-center dashboard. |
 | Spectrum explorer | Teaches the radio spectrum; shows where a selected service lives. |
 | Link builder + advisor | One link's budget, walked step by step, with the advisor explaining unusual values. |
 | Symbol lab | Slow-motion QAM: bits → symbols → constellation point → carrier wave. |
@@ -55,61 +55,100 @@ the link if needed). Its numbers are illustrative worked examples, not engine ou
 - Map controls: zoom in/out, breadcrumb (e.g. "Realm › Strait of Mist"), layer toggles (terrain contours,
   fog/weather, coverage, links, Fresnel zones), legend (up / low margin / down / satellite / active route).
 
+### 3.1a Map region (decided 2026-12-01)
+
+- **One region ≈100 × 80 km** (so UHF ranges of 10–30 km are meaningful), with four terrain types:
+  - **Mountains** — ridge shadow, a reason for mesh hops;
+  - **Coast, sea and two islands** — long paths over water, natural place for SATCOM assets;
+  - **A small city** — clutter loss;
+  - **Open plains** — the easy baseline.
+- The salt flats / desert from the mockups are dropped for the MVP (they add nothing over plains).
+- **Zoom**: whole region down to about a 1 km view. **No indoor** zoom.
+
 ### 3.2 Goal of a scenario
 
 > **Establish communication between end devices (assets) and the command center over a wide terrain**, and keep
 > it while the scenario runs.
 
-Starting restrictions (keep it simple first):
+Starting restrictions (decided 2026-12-01; keep it simple first — **stick to these limits**):
 
-- **Exactly one command center (CC)**.
-- **At most 5 assets**.
-- Assets are a mix, e.g. **one movable** (boat or car) and **one fixed**, etc.
-- Relay devices in between: radio towers, microwave links, satellites, ground station.
-- A **device limit / budget** applies so the answer isn't "a tower everywhere"
-  (proposed: max 4 towers, 3 microwave pairs, 3 satellite terminals).
+| Node | Count | Notes |
+|---|---|---|
+| Command center (CC) | exactly 1 | placed by the user |
+| Ground station (GS) | exactly 1 | **separate node**, placed by the user; needs line of sight to the CC |
+| Microwave towers | exactly 2 | one at the GS, one at the CC, forming one directional P2P link |
+| Cluster radio towers | exactly 2 (A and B) | omnidirectional; each forms one cluster |
+| Assets | up to 5 | e.g. one movable (boat or car), one fixed, etc. |
+| Satellite | 1 | GEO or LEO, chosen per scenario (§4.4) |
+
+The whole connection depends on **strategic placement**: GS + microwave towers, cluster towers + their assets,
+and (for LEO) being in range of the satellite when it passes.
 
 ### 3.3 Networks it must be able to simulate
 
-- **MANET / mesh** (assets and towers relaying for each other),
-- **SATCOM**: radio / asset → satellite → ground station,
-- **Point-to-point microwave** backhaul.
+- **MANET / mesh** (assets relaying for each other inside a cluster),
+- **SATCOM**: cluster tower or SATCOM asset → satellite → ground station,
+- **Point-to-point microwave**: ground station ↔ command center.
 
 ---
 
-## 4. Nodes and link types
+## 4. Network model (decided)
 
-### 4.1 Nodes
+### 4.1 The chain
 
-- **Command center**: one node with three ways in — its **own radio tower** (mesh), **microwave dishes** (P2P),
-  and the **ground station** (satellite). The ground station is part of the CC.
-- **Assets**: have a **built-in mesh radio** (they can talk to towers and to each other), plus an **optional
-  satellite terminal** (toggle; e.g. on for the boat, off for a small sensor post).
-- **Radio towers**: relays; can carry a mesh radio, microwave dishes, and optionally a satellite terminal.
-- **Satellite**: one, geostationary to start.
+> **Assets** —mesh→ **Cluster tower A / B** —uplink→ **Satellite** —downlink→ **Ground station**
+> —microwave P2P→ **Command center**
+>
+> plus **SATCOM assets** —uplink→ **Satellite** directly.
 
-### 4.2 Link types
+- A **flat network** among assets; **radio towers are cluster gateways**; the **ground station is the final
+  gateway** into the command center.
+- Cluster towers have **no terrestrial link** to each other or to the GS: their only way to the CC is the
+  satellite. The satellite is therefore a shared bottleneck and (for LEO) a timing dependency.
 
-| Link | Technology | Behaviour |
-|---|---|---|
-| Asset ↔ asset | Mesh radio (UHF) | Omni antennas, short–medium range, both may move |
-| Asset ↔ tower | Mesh radio | Tower = stronger, higher node in the same mesh |
-| Tower ↔ tower | Mesh radio **or** microwave P2P | Microwave: dishes, strict line of sight, fixed only, much higher capacity |
-| Asset ↔ satellite | SATCOM terminal | Works almost anywhere with sky view; low capacity, high delay |
-| Tower ↔ satellite | SATCOM terminal | Satellite backhaul for a remote tower |
-| Satellite ↔ ground station | SATCOM | The way down to the CC |
+### 4.2 Assets and clusters
 
-The link *type* says who talks to whom; the *technology* on it decides how it behaves.
+- Each asset has a built-in radio and **one membership setting: Cluster A, Cluster B, or SATCOM**.
+- **Cluster member**: joins only its own cluster. It links to tower A directly or **through other members of
+  cluster A** (multi-hop mesh). Assets can be spread around the tower; maximum reach depends on placing members
+  in a chain away from the tower. All five assets may be assigned to one cluster.
+- **Membership is strict**: an asset set to cluster A never uses tower B or B's members, even if it sits next to
+  them (a deliberate, teachable mistake: "in range of B, useless to A").
+- **SATCOM asset**: joins no cluster; it looks for the satellite and links to it directly (needs its terminal
+  inside the footprint with sky view).
+- **Long chains get slow**: the mesh shares one channel, so each hop roughly halves capacity and adds delay — the
+  realistic range-vs-throughput trade-off, visible in the graphs.
 
-### 4.3 Two realism rules
+### 4.3 How links form
 
-1. **Mesh shares one channel.** All mesh nodes take turns on the same frequency, so capacity is shared, and
-   each extra hop roughly halves what's left. Microwave pairs each have their own dedicated capacity.
-2. **Start with one GEO satellite**: always overhead, fixed ≈250 ms one-way delay. LEO passes (satellite comes
-   and goes, lower delay) come later.
+- **Heat maps.** Every antenna (omnidirectional or sector) has a coverage heat map. A link forms where two nodes
+  are inside each other's coverage **with enough signal strength**.
+- **A link must close in both directions.** The weaker direction decides (e.g. a tower may reach a 5 W boat
+  radio, but the tower must also hear the boat).
+- Microwave P2P (GS ↔ CC): directional dishes, strict line of sight with Fresnel clearance.
+- Satellite links are **not** heat-map intersections on the map: the satellite is overhead with a footprint.
+  A satellite link needs the terminal inside the footprint, **clear sky view** toward the satellite (terrain or
+  buildings can block it, worse at low elevation), and enough signal for the current satellite position.
 
-Typical design: boat uses mesh near shore and falls back to satellite when out of range; outpost uses mesh to a
-tower, then microwave to the CC; car uses mesh hops through towers.
+### 4.4 Satellite modes (scenario setting)
+
+| Mode | Behaviour |
+|---|---|
+| **GEO (single)** | Appears fixed in the sky; the **whole area is inside its range**. Link is always available unless blocked. ≈250 ms one-way delay (ground → satellite → ground). Simplest; the MVP default. |
+| **LEO (single, moving)** | Moves along its orbit; you **wait for it to come into range**. Visible only during passes (order of ≈10 min per ≈95-min orbit). **Signal strength varies with orbital position**: overhead it is closest (≈550 km), near the horizon it is ≈3× farther (≈10 dB weaker) and more easily blocked by terrain. Low delay (a few ms per hop). |
+
+- Bent-pipe relay: an uplinking node and the GS must both see the satellite **at the same time**. The region is
+  small compared with a footprint, so in practice this is about timing (LEO) and sky blockage.
+- The satellite's capacity is **shared** by both cluster uplinks and any SATCOM assets.
+- Later: a small LEO constellation (3–4 satellites, handover between them, short gaps).
+
+### 4.5 Earlier, superseded ideas (kept for history)
+
+- Command center with its own mesh tower and built-in ground station (now: GS is separate, CC reached by microwave).
+- Free-form towers, tower-to-tower mesh/microwave links and a device budget of 4 towers / 3 microwave pairs /
+  3 satellite terminals (now: fixed counts in the table above).
+- Assets with an optional satellite terminal used as automatic fallback when out of tower range (now: SATCOM is
+  an explicit membership choice per asset).
 
 ---
 
@@ -169,21 +208,60 @@ Practical options computed from the link's own numbers, each with its trade-off:
 
 ---
 
-## 6. Run mode
+## 6. Modes: Config and Live (decided 2026-12-01)
 
-When Run is pressed:
+There is **no Run button**. The map is always in one of two modes.
 
-- **Time runs** (simulation clock T+hh:mm:ss, play/pause, speed ×1/×10, restart, timeline with event markers).
-  Mobile assets move along routes drawn by the user.
-- **On the map**: packet "dots" flow along each asset's route, coloured by health; routes redraw when they change;
-  link lines show load %.
-- **Per asset (live graphs)**: data rate (sent vs received), **packet loss %**, **delay**, **jitter**,
-  **signal strength / SNR**, and the **current routing path** (e.g. *Boat → T2 → MW-1 → CC*,
-  *Car → SAT → GS → CC*).
-- **Event log** explaining *why*: e.g. "00:14 Boat behind Kestrel — T2 lost, rerouted via satellite, delay
-  40 → 290 ms"; "R1–R2 lost: ridge blocks line of sight, mesh rerouted via R3"; "Kestrel–Tern 80 GHz down: fog
-  adds 16 dB".
-- **End report**: % time connected per asset, outages (when, where, why), worst link.
+### 6.1 Config mode (planning)
+
+- Place devices and set every planning parameter: **device ID, description, cluster ID / SATCOM, link type,
+  stream speed, position markers**, plus the fixed and variable attributes in §7 (heights, bands, power,
+  antennas, channel widths, satellite mode…).
+- Everything considered during the planning phase is set here.
+
+### 6.1a Config panel fields (decided 2026-12-01)
+
+Show the settings that teach something; default the rest (an "Advanced" section can expose defaults later).
+
+| Device | Shown | Defaulted |
+|---|---|---|
+| Command center | ID, description, position | – |
+| Ground station | ID, description, position | dish 3.7 m |
+| Microwave pair | band (6–80 GHz), dish size, tower heights | power and channel width per band, adaptive modulation |
+| Cluster tower | ID, description, position, height, TX power, mesh band (UHF or L/S) | omni antenna gain, channel width, noise figure |
+| Asset | ID, description, icon (post / car / boat, cosmetic), position, cluster A / B / SATCOM, stream Mbps, TX power | antenna height and gain by icon, terminal dish |
+| Satellite | GEO or LEO, band (Ku or Ka), shared capacity | LEO orbit preset (550 km, ≈95 min) |
+| Environment | rain, fog | – |
+
+### 6.1b Save and load (decided)
+
+- Download / upload a scenario as a file, plus **2–3 built-in example scenarios**.
+
+### 6.2 Live mode (operation)
+
+- Change **physical attributes**, chiefly **position: click and drag** a node on the map, and observe the
+  connections react (links appear/disappear, heat maps, routes, link speeds).
+- A **small dashboard representing the command center** (like the C2 software) lists **all available nodes —
+  assets, towers, satellite** — with their **link speed, position**, and connection state.
+- **Dashboard contents (decided)**: per node link speed, position and state; per asset also data rate sent vs
+  received, packet loss, delay, jitter, signal strength / SNR, and the current routing path
+  (e.g. *Boat → Car → Tower A → SAT → GS → MW → CC*).
+- **Stream speed is set only in Config mode** (realistically a camera or radar stream type is fixed before
+  commissioning). Live mode shows the *received* speed resulting from the placement decisions; to change the
+  stream, go back to Config.
+- **No dragging limits**: assets can be dragged anywhere; boat and car have no different attributes. An asset
+  moved outside its cluster's heat map (or the satellite's reach, for SATCOM assets) loses connection accordingly.
+- Map visuals: link lines coloured by health with load %, packet flow along routes, routes redraw on change.
+- Event log explaining *why* things changed (e.g. "Boat dragged behind Kestrel — lost cluster A, out of
+  contact"; "LEO satellite below horizon — clusters A and B lost backhaul").
+- **LEO mode**: the satellite keeps moving in live mode with a **speed-up control**; the dashboard shows a
+  **countdown until the satellite is in range**, the **communication window** (time left in the current pass),
+  and its position, elevation and signal. Outages between passes appear in the log.
+
+### 6.3 Superseded (kept for history)
+
+- A Run button with a simulation clock, assets moving along drawn routes, play/pause/speed and an end report
+  (replaced by Config / Live modes with drag-to-move).
 
 ---
 
@@ -194,22 +272,27 @@ Values are typical, simplified for teaching.
 ### Command center (exactly 1)
 | Setting | Range | When set |
 |---|---|---|
-| Position | anywhere on land | before Run |
-| Tower height | 10–60 m (default 30) | before Run |
-| Mesh radio | same as a radio tower | before Run |
-| Microwave dishes | up to 3 | before Run |
-| Ground station dish | 2.4–9 m (default 3.7 m) | fixed |
+| Position | anywhere on land | Config |
+| Microwave tower | one, part of the GS ↔ CC link | Config |
 
-### Radio tower (mesh relay)
+### Ground station (exactly 1, separate node)
+| Setting | Range | When set |
+|---|---|---|
+| Position | anywhere on land, line of sight to the CC | Config |
+| Dish | 2.4–9 m (default 3.7 m) | fixed |
+| Microwave tower | one, part of the GS ↔ CC link | Config |
+
+### Cluster radio tower (exactly 2: A and B)
 | Setting | Range |
 |---|---|
 | Height | 10–60 m |
 | Mesh band | UHF ≈400 MHz (long range, slower) or L/S ≈1.3–2.5 GHz (shorter, faster) |
 | TX power | 1–20 W (30–43 dBm) |
-| Antenna | omni 2–9 dBi or sector 12–17 dBi |
+| Antenna | **omnidirectional** 2–9 dBi (sector antennas: later) |
 | Channel width | 1.25–20 MHz |
+| Satellite terminal | built in (its only backhaul) |
 
-### Microwave link (pair of dishes)
+### Microwave link (GS ↔ CC, one pair of dishes)
 | Setting | Range |
 |---|---|
 | Band | 6, 11, 18, 23, 80 GHz |
@@ -219,15 +302,17 @@ Values are typical, simplified for teaching.
 | Channel width | 7–112 MHz (80 GHz: 250–2000 MHz) |
 | Modulation | adaptive QPSK–4096-QAM, or fixed |
 
-### Satellite (1, geostationary)
+### Satellite (1; GEO or LEO per scenario, see §4.4)
 | Setting | Value |
 |---|---|
+| Mode | GEO (fixed, whole area in range) or LEO (moving, pass windows) |
 | Band | Ku (14 GHz up / 12 GHz down) or Ka (30 / 20 GHz) |
 | Shared capacity | 20–100 Mbps pool shared by all terminals |
-| Delay | ≈250 ms one way |
-| Position | fixed by the scenario |
+| Delay | GEO ≈250 ms one way · LEO a few ms per hop |
+| Signal | GEO steady · LEO varies with orbital position (≈10 dB weaker near the horizon than overhead) |
+| Position / orbit | fixed by the scenario |
 
-### Satellite terminal (on an asset or tower)
+### Satellite terminal (on each cluster tower and each SATCOM asset)
 | Setting | Range |
 |---|---|
 | Dish | 0.45–1.2 m (stabilised on boats/vehicles) |
@@ -238,51 +323,122 @@ Values are typical, simplified for teaching.
 ### Asset (max 5)
 | Setting | Range | When set |
 |---|---|---|
-| Type | fixed post, vehicle, boat | before Run |
-| Antenna height | post 3–10 m, vehicle 2–3 m, boat 3–8 m | before Run |
-| Mesh radio | 1–20 W, 0–6 dBi | before Run |
-| Satellite terminal | on / off | before Run |
-| Route & speed | car 0–100 km/h, boat 0–40 km/h | live |
-| **Stream rate** | **0.05–20 Mbps** | **live** |
+| Type | fixed post, vehicle, boat | Config |
+| Antenna height | post 3–10 m, vehicle 2–3 m, boat 3–8 m | Config |
+| Mesh radio | 1–20 W, 0–6 dBi | Config |
+| **Membership** | **Cluster A, Cluster B, or SATCOM** | Config |
+| Position | drag on the map | Config and Live |
+| **Stream rate** | **0.05–20 Mbps** | **Config only** |
 
-### Environment
-- Terrain: fixed by the map.
-- Fog: none / light / dense (live). Rain: 0–100 mm/h (live). Sea state (calm…), ionosphere day/night for HF
-  appear in mockups as future options.
+### Environment (decided 2026-12-01)
+- **Terrain elevation**: fixed by the map; drives line of sight, ridge shadow and diffraction.
+- **Land cover / clutter**: fixed per map area; extra loss for mesh radios (open/sea ≈0, forest ≈5–10 dB,
+  urban ≈10–20 dB).
+- **Rain** 0–100 mm/h: the satellite links (Ku/Ka) and microwave above ≈10 GHz fade; UHF mesh unaffected.
+- **Fog / cloud** none / light / dense: matters mainly at mmWave (80 GHz microwave) and a little at Ka.
+- **Rain and fog are global sliders** (apply everywhere) and can be changed in **both Config and Live mode**
+  (weather isn't an operator decision; it's injected like an instructor's event). Localized storm cells you can
+  drag over an area: later.
+- Later: sea-surface reflection / ducting, ionosphere day/night (HF), interference / jamming.
 
 ### What can change when
-- **Fixed by the scenario**: map, satellite slot, legal power limits per band.
-- **Set before Run (design time)**: placing devices, heights, bands, dish sizes, channel widths.
-- **Live during Run**: stream rates, asset routes and speed, weather, TX power (within limits), modulation mode,
-  switching a device off (failure injection).
+- **Fixed by the scenario**: map, satellite mode and slot/orbit, legal power limits per band.
+- **Config mode**: placing devices, IDs, descriptions, heights, bands, dish sizes, channel widths, asset
+  membership, link types, stream speed, position markers.
+- **Live mode**: physical attributes — position (drag) and environment (rain, fog); later TX power, switching
+  a device off (failure injection). Stream speed: Config only.
 
 ---
 
 ## 8. Decision rules (rule engine)
 
-1. **A link exists** if both ends share a technology, SNR supports at least QPSK, and line of sight is clear.
-   Microwave is strict: **60 % of the first Fresnel zone clear**. Mesh tolerates a ridge but pays diffraction loss.
+1. **A link exists** when the two nodes are inside each other's heat map with enough signal, **in both
+   directions** (the weaker direction decides), and SNR supports at least QPSK. Microwave is strict: **60 % of
+   the first Fresnel zone clear**. Mesh tolerates a ridge but pays diffraction loss. Satellite: terminal inside
+   the footprint with clear sky view, enough signal for the current satellite position.
 2. **Adaptive modulation**: step **down immediately** when SNR falls; step **up only after 5 s stable with 3 dB
    to spare** (hysteresis, no flapping).
 3. **Capacity** = channel width × bits/symbol × coding rate. On mesh, shared by all nodes on the channel;
    each hop roughly halves it.
-4. **Routing prefers terrestrial links**; satellite is the fallback (delay, shared capacity). Avoid links > 90 %
-   load. Change route only if the current one fails or another is clearly better (≈20 %) — hysteresis.
-5. **Handover**: a moving asset switches tower when the new one is **3 dB stronger for 2 s**. No terrestrial
-   path → satellite if the asset has a terminal.
+4. **Routing inside a cluster**: a member reaches its tower directly or via other members of the **same
+   cluster** only; choose the path with fewest hops / best capacity; avoid links > 90 % load; change route only
+   if the current one fails or another is clearly better (≈20 %) — hysteresis.
+5. **Strict membership**: cluster A members never use tower B or B's members. SATCOM assets never join a
+   cluster. A moving cluster member that loses every path to its cluster is **out of contact** (no automatic
+   satellite fallback in the MVP).
+5a. **Backhaul**: cluster towers and SATCOM assets reach the GS only through the satellite; the uplinking node
+   and the GS must see the satellite at the same time (LEO: only during passes).
 6. **Overload**: UDP excess dropped, shared equally by the assets on that link.
 7. **Legal limits**: exceeding the power/EIRP limit is **allowed (sandbox) but flagged red** with an explanation.
 8. **Weather** recalculated every tick: rain matters above ≈10 GHz; fog mainly at 80 GHz
    (dense fog ≈2 dB/km at 80 GHz, a fraction of a dB/km at 18 GHz, negligible at 6 GHz).
-9. **Device limits**: 1 CC, ≤ 5 assets, relay budget (proposed ≤ 4 towers, ≤ 3 microwave pairs,
-   ≤ 3 satellite terminals).
+9. **Device limits** (fixed): 1 CC, 1 GS, 2 microwave towers (GS ↔ CC), 2 cluster towers (A, B), ≤ 5 assets,
+   1 satellite.
 10. **Alerts**: link load 70 / 90 / 100 %, fade margin < 3 dB, link down, route change, handover.
 
 ---
 
-## 9. Detail views (from the first design round)
+## 9. What RF Lab teaches (decided 2026-12-01)
 
-### 9.1 Spectrum explorer
+We teach **one chain of cause and effect**, from a power setting to the Mbps arriving at the command center,
+and the app lets you zoom along it:
+
+> **Power → antenna → loss on the path → signal at the receiver vs noise → SNR → modulation → capacity →
+> received Mbps**
+
+### 9.1 Topics
+
+| # | Topic | What you learn | Where it shows | MVP? |
+|---|---|---|---|---|
+| 1 | Power and units | W, mW, dBm; dB vs dBm vs dBi; +3 dB = ×2, +10 dB = ×10 | Every power field has a W/mW/dBm toggle; hover shows "20 W = 43 dBm" | yes |
+| 2 | Frequency | carrier frequency, wavelength, antenna size, bands, why each service lives where | Band picker shows the band on the spectrum ruler; Spectrum explorer | basic (band on ruler); full explorer later |
+| 3 | Antennas | gain, omni vs dish, beamwidth, height, EIRP | Heat map changes shape/reach with antenna or height | yes |
+| 4 | Signal loss | free-space loss vs distance and frequency, terrain, Fresnel zone, ridge diffraction, clutter, rain and fog, satellite slant range | Path profile of any link; heat maps; rain slider | yes |
+| 5 | Noise | thermal noise, bandwidth raises the noise floor (+3 dB per doubling), noise figure | Link budget view | yes |
+| 6 | Signal quality | received level (dBm), SNR (dB), fade margin, sensitivity | CC dashboard, per link | yes |
+| 7 | Modulation | QPSK…1024-QAM, bits per symbol, constellation, EVM, BER vs SNR, adaptive modulation, coding | Each live link shows its current QAM; Symbol lab for the deep dive | yes (Symbol lab later) |
+| 8 | Bandwidth and capacity | channel width, symbol rate, subcarriers (OFDM) vs single carrier, Shannon limit vs real throughput | Capacity breakdown, e.g. "20 MHz → subcarriers × 6 bits × coding = X Mbps" | basic; subcarrier deep dive later |
+| 9 | Network effects | shared mesh airtime, hops, bottleneck, aggregation, delay (GEO ≈250 ms), jitter, packet loss, UDP | CC dashboard, routes, link load % | yes |
+| 10 | Real-world limits | legal EIRP limits, datasheet-style values (TX power, sensitivity per modulation, dish gain), trade-offs | Advisor warnings; device presets | yes |
+
+- **OFDM vs single carrier** is taught explicitly: mesh radios, Wi-Fi and LTE use **OFDM** (many subcarriers,
+  each carrying QAM); microwave links and satellites mostly use a **single carrier**. Topic 8 therefore differs
+  by link type.
+- **MVP depth**: topics 1, 3, 4, 5, 6, 7, 9, 10 through the map, dashboard and "why" cards. After the MVP:
+  subcarrier deep dive, full Spectrum explorer, Symbol lab, Analyzer.
+- **Vendor specifics**: realistic, generic **datasheet-style presets** (e.g. "typical UHF tactical radio",
+  "typical 18 GHz link", "typical Ku terminal"), **no real brand names** (verifying real datasheets is slow).
+
+### 9.2 How it teaches
+
+1. **Every number is clickable**: a "why" card shows the formula with the real numbers plugged in
+   (e.g. free-space loss = 20 log d + 20 log f + 32.44 = 134.9 dB).
+2. **Zoom through the layers**: map → link → link budget → constellation → subcarriers, one click deeper each
+   time. This is the core teaching device.
+3. **Cause → effect highlighting**: change one thing and the chain lights up (power ↑ → SNR +6 dB → 64-QAM →
+   256-QAM → +33 % capacity).
+4. **Advisor**: flags unrealistic or illegal values and explains why.
+5. **Missions (later)**: short challenges per concept (e.g. "connect asset 3 without raising power" teaches hops).
+
+---
+
+## 10. Acceptance scenarios (decided 2026-12-01)
+
+Reference set-ups with expected results; they become the acceptance tests.
+
+1. **Baseline**: everything in range, GEO satellite → all connected, received = sent, delay ≈250+ ms.
+2. **Ridge shadow**: an asset behind a mountain reaches its tower through another member, at lower speed.
+3. **Strict membership**: an asset inside B's coverage but set to A is disconnected.
+4. **Overload**: five assets on one cluster exceed the satellite capacity → every asset loses the same share.
+5. **LEO**: outage between passes, countdown, comm window; weaker signal near the horizon.
+6. **Rain 50 mm/h**: satellite rate drops while the mesh is unaffected.
+7. **GS ↔ CC microwave blocked by a hill**: the whole network goes down.
+
+---
+
+## 11. Detail views (from the first design round)
+
+### 11.1 Spectrum explorer
 - Log-scale ruler 3 kHz → 300 GHz with ITU bands (VLF, LF, MF, HF, VHF, UHF, SHF, EHF).
 - Services as chips: AM, shortwave, FM, airband, 4G/5G, GPS, Wi-Fi 2.4/5/6 GHz, satellite C/X/Ku/Ka,
   microwave links, E-band.
@@ -291,7 +447,7 @@ Values are typical, simplified for teaching.
   why it lives there. (Iris thinks visually in zooming images; the zoom is a key teaching device.)
 - A thin spectrum strip at the top of other views shows where you are.
 
-### 9.2 Link builder + advisor
+### 11.2 Link builder + advisor
 - Transmitter → Channel → Receiver blocks; each setting editable.
 - Link budget "waterfall" chart from TX power through gains/losses to RX level, with the noise floor and SNR.
 - **Advisor**: technology profiles hold typical ranges, regulatory limits and vendor-datasheet-style values;
@@ -301,7 +457,7 @@ Values are typical, simplified for teaching.
   20 dBm shown dashed for comparison. Buttons like "Set to typical 20 dBm".
 - Regulatory values are simplified FCC/ETSI for teaching; check the local regulator (UAE: TDRA).
 
-### 9.3 Symbol lab (QAM slow motion)
+### 11.3 Symbol lab (QAM slow motion)
 - Choose QPSK / 16 / 64 / 256 / 1024-QAM. **64-QAM = 6 bits per symbol** (2⁶ = 64).
 - Type bits; they are grouped per symbol; each group lights its point on the constellation.
   First half of bits → I level, second half → Q level, **Gray-coded** (neighbours differ by one bit).
@@ -309,7 +465,7 @@ Values are typical, simplified for teaching.
 - The carrier is drawn per symbol: **frequency never changes; only amplitude and phase jump** at symbol edges.
   I and Q traces shown underneath. Step / play / slow-motion controls.
 
-### 9.4 Analyzer
+### 11.4 Analyzer
 - Spectrum analyzer (centre frequency, span, RBW), noise floor, occupied bandwidth, markers, interferer.
 - Waterfall (newest on top) — e.g. an interferer that comes and goes.
 - Received constellation spreading into clouds as SNR drops; readouts SNR, EVM, BER; verdict such as
@@ -318,10 +474,40 @@ Values are typical, simplified for teaching.
 
 ---
 
-## 10. Architecture and current code
+## 12. Architecture and current code
 
 - **Backend**: Python, FastAPI, NumPy. **Data**: YAML (bands, technology profiles), validated on load.
 - **Front end**: web page (not built yet; design first).
+- **Decided (2026-12-01)**: the **simulation runs in the browser** (TypeScript) so dragging updates instantly.
+  The Python engine's tests become the **reference values** to check the TypeScript maths against; Python can
+  still serve the detail views later.
+- **Map**: SVG drawing with **hidden height data** underneath, plus a **canvas layer for heat maps**. No full map
+  library (overkill for a fictional map).
+- **Propagation model**: free-space loss; terrain line of sight from the height data plus single-ridge
+  (knife-edge) diffraction loss; clutter loss by land cover; rain and fog loss from the standard ITU tables
+  (ITU-R P.838 rain, P.840 fog/cloud); satellite slant range by elevation.
+- **Deployment (decided 2026-12-01)**: the MVP is a static web app (no server, database or login; scenarios
+  saved as files). It is published on **GitHub Pages, public** (the repo is public; anyone with the link can use it).
+  - Release flow, same habit as Scanarr: every PR runs the tests and the acceptance scenarios and builds a
+    preview; publishing a release `vX.Y.Z` updates the Pages site; the app shows its version and "new version
+    available".
+  - The Python engine becomes test reference values only; the app itself is browser code. A server returns only
+    if a later feature needs one (e.g. sharing scenarios online).
+  - **Also a Docker image (decided)**: the same build packaged as `ghcr.io/mohammed-iris/rf-lab` (`:X.Y.Z` and
+    `:latest`, amd64 + arm64) for the NAS, laptop or offline use. A tiny web server (e.g. nginx-alpine) serves
+    the static files on port **9800**. No data is stored, so following `:latest` is safe and no in-app updater
+    is needed. The release workflow publishes both targets from one build.
+  - **Install and run steps** (to go into the README when built):
+    - *Any machine with Docker*: `docker run -d --name rf-lab -p 9800:9800 --restart unless-stopped
+      ghcr.io/mohammed-iris/rf-lab:latest`, then open `http://<machine-ip>:9800`.
+    - *Docker Compose*: a `docker-compose.yml` with that image and port; `docker compose up -d`.
+    - *UGREEN NAS (Docker app)*: Image → add `ghcr.io/mohammed-iris/rf-lab:latest` → create container → map port
+      9800 → start → open `http://<nas-ip>:9800`.
+    - *Windows (Docker Desktop)*: same `docker run` command in PowerShell; open `http://localhost:9800`.
+    - *Update*: `docker compose pull && docker compose up -d` (or pull the image again in the NAS app and
+      recreate the container).
+    - *Remove*: `docker rm -f rf-lab`.
+  - Later options: installable offline app (PWA), a small server for shared scenarios.
 - **Packaging/release**: same as Scanarr — Docker image, GitHub Actions CI on PRs, publishing a GitHub
   release tagged `vX.Y.Z` (must match `app/version.py`) builds `ghcr.io/mohammed-iris/rf-lab:X.Y.Z` and
   `:latest` for amd64 + arm64. RF Lab keeps no data, so following `:latest` in compose is fine.
@@ -344,24 +530,30 @@ Values are typical, simplified for teaching.
 2. Map and placement — vector terrain, zoom, placing devices.
 3. Radio physics — line of sight, Fresnel, weather loss.
 4. Network — routing, shared capacity, UDP streams, handover.
-5. Run mode — live graphs, packet flow, event log.
+5. Live mode — drag-to-move, CC dashboard, packet flow, event log.
 6. Advisor and recommendations.
 
 Rough size: medium (≈10–15k lines), similar to Scanarr plus a map; a few sessions per milestone.
 
 ---
 
-## 11. Open questions
+## 13. Open questions
 
-- **Zoom depth**: region → valley/island only, or into buildings (indoor Wi-Fi)? Indoor is a different kind of
-  simulation.
 - **Game or sandbox**: missions with goals ("get MP-1 talking to HQ through the mountains") vs free play.
   Current lean: sandbox with the communication goal of §3.2.
-- **Exact device budget** numbers (proposal in §3.2 / §8 rule 9).
-- **Which map scenarios first** (islands, mountains, fog, urban, rural).
-- Later features: TCP toggle, stream priority, multiple stream types, LEO satellites, HF/ionosphere, sea state.
+- **How links get made** — decided (§4.3): heat maps, two-way closure.
+- **Device budget** — decided (§3.2): fixed counts.
+- Decided: drag-to-move with no dragging limits; stream speed Config-only; LEO speed-up with countdown and
+  comm window; dashboard contents (§6.2).
+- Decided: environmental parameters (§7 Environment) — terrain and land cover fixed by the map; rain and fog
+  global, adjustable in Config and Live.
+- Decided 2026-12-01: Config panel fields (§6.1a), save/load (§6.1b), map region and zoom (§3.1a), teaching
+  topics and MVP depth (§9), acceptance scenarios (§10), browser simulation / SVG + canvas / propagation model
+  (§12).
+- Later features: TCP toggle, stream priority, multiple stream types, LEO constellation (3–4 satellites), sector
+  antennas, satellite fallback for cluster members, HF/ionosphere, sea state.
 
-## 12. Working agreements
+## 14. Working agreements
 
 - **Design first.** Do not write feature code until Iris says the design is ready; discuss ideas and mock
   screens first.
