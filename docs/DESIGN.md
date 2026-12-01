@@ -23,7 +23,7 @@ The app has **one main workspace, the Situation map**, plus **detail views** tha
 
 | View | Role |
 |---|---|
-| **Situation map** (main) | C2-style situational-awareness map. Place a command center, assets and relay devices on a fictional vector map; Run the simulation; watch streams, links, routes and events. |
+| **Situation map** (main) | C2-style situational-awareness map. Config mode: place and configure the command center, ground station, towers and assets on a fictional vector map. Live mode: drag nodes and watch the connections react, with a command-center dashboard. |
 | Spectrum explorer | Teaches the radio spectrum; shows where a selected service lives. |
 | Link builder + advisor | One link's budget, walked step by step, with the advisor explaining unusual values. |
 | Symbol lab | Slow-motion QAM: bits → symbols → constellation point → carrier wave. |
@@ -198,23 +198,35 @@ Practical options computed from the link's own numbers, each with its trade-off:
 
 ---
 
-## 6. Run mode
+## 6. Modes: Config and Live (decided 2026-12-01)
 
-When Run is pressed:
+There is **no Run button**. The map is always in one of two modes.
 
-- **Time runs** (simulation clock T+hh:mm:ss, play/pause, speed ×1/×10, restart, timeline with event markers).
-  Mobile assets move along routes drawn by the user.
-- **On the map**: packet "dots" flow along each asset's route, coloured by health; routes redraw when they change;
-  link lines show load %.
-- **Per asset (live graphs)**: data rate (sent vs received), **packet loss %**, **delay**, **jitter**,
-  **signal strength / SNR**, and the **current routing path** (e.g. *Boat → Car → Tower A → SAT → GS → MW → CC*,
-  *Outpost (SATCOM) → SAT → GS → MW → CC*).
-- **LEO mode**: the satellite's position, elevation and signal strength over time; the timeline marks pass
-  windows; between passes the event log reports the outage.
-- **Event log** explaining *why*: e.g. "00:14 Boat behind Kestrel — T2 lost, rerouted via satellite, delay
-  40 → 290 ms"; "R1–R2 lost: ridge blocks line of sight, mesh rerouted via R3"; "Kestrel–Tern 80 GHz down: fog
-  adds 16 dB".
-- **End report**: % time connected per asset, outages (when, where, why), worst link.
+### 6.1 Config mode (planning)
+
+- Place devices and set every planning parameter: **device ID, description, cluster ID / SATCOM, link type,
+  stream speed, position markers**, plus the fixed and variable attributes in §7 (heights, bands, power,
+  antennas, channel widths, satellite mode…).
+- Everything considered during the planning phase is set here.
+
+### 6.2 Live mode (operation)
+
+- Change **physical attributes**, chiefly **position: click and drag** a node on the map, and observe the
+  connections react (links appear/disappear, heat maps, routes, link speeds).
+- A **small dashboard representing the command center** (like the C2 software) lists **all available nodes —
+  assets, towers, satellite** — with their **link speed, position**, and connection state.
+- Planned per-asset readouts (from the stream design, §5): data rate sent vs received, packet loss, delay,
+  jitter, signal strength / SNR, current routing path (e.g. *Boat → Car → Tower A → SAT → GS → MW → CC*).
+- Map visuals: link lines coloured by health with load %, packet flow along routes, routes redraw on change.
+- Event log explaining *why* things changed (e.g. "Boat dragged behind Kestrel — lost cluster A, out of
+  contact"; "LEO satellite below horizon — clusters A and B lost backhaul").
+- **LEO mode**: the satellite keeps moving in live mode; the dashboard shows its position, elevation and signal;
+  pass windows and outages appear in the log.
+
+### 6.3 Superseded (kept for history)
+
+- A Run button with a simulation clock, assets moving along drawn routes, play/pause/speed and an end report
+  (replaced by Config / Live modes with drag-to-move).
 
 ---
 
@@ -225,15 +237,15 @@ Values are typical, simplified for teaching.
 ### Command center (exactly 1)
 | Setting | Range | When set |
 |---|---|---|
-| Position | anywhere on land | before Run |
-| Microwave tower | one, part of the GS ↔ CC link | before Run |
+| Position | anywhere on land | Config |
+| Microwave tower | one, part of the GS ↔ CC link | Config |
 
 ### Ground station (exactly 1, separate node)
 | Setting | Range | When set |
 |---|---|---|
-| Position | anywhere on land, line of sight to the CC | before Run |
+| Position | anywhere on land, line of sight to the CC | Config |
 | Dish | 2.4–9 m (default 3.7 m) | fixed |
-| Microwave tower | one, part of the GS ↔ CC link | before Run |
+| Microwave tower | one, part of the GS ↔ CC link | Config |
 
 ### Cluster radio tower (exactly 2: A and B)
 | Setting | Range |
@@ -276,12 +288,12 @@ Values are typical, simplified for teaching.
 ### Asset (max 5)
 | Setting | Range | When set |
 |---|---|---|
-| Type | fixed post, vehicle, boat | before Run |
-| Antenna height | post 3–10 m, vehicle 2–3 m, boat 3–8 m | before Run |
-| Mesh radio | 1–20 W, 0–6 dBi | before Run |
-| **Membership** | **Cluster A, Cluster B, or SATCOM** | before Run |
-| Route & speed | car 0–100 km/h, boat 0–40 km/h | live |
-| **Stream rate** | **0.05–20 Mbps** | **live** |
+| Type | fixed post, vehicle, boat | Config |
+| Antenna height | post 3–10 m, vehicle 2–3 m, boat 3–8 m | Config |
+| Mesh radio | 1–20 W, 0–6 dBi | Config |
+| **Membership** | **Cluster A, Cluster B, or SATCOM** | Config |
+| Position | drag on the map | Config and Live |
+| **Stream rate** | **0.05–20 Mbps** | **Config** (Live: open) |
 
 ### Environment
 - Terrain: fixed by the map.
@@ -290,9 +302,10 @@ Values are typical, simplified for teaching.
 
 ### What can change when
 - **Fixed by the scenario**: map, satellite mode and slot/orbit, legal power limits per band.
-- **Set before Run (design time)**: placing devices, heights, bands, dish sizes, channel widths, asset membership.
-- **Live during Run**: stream rates, asset routes and speed, weather, TX power (within limits), modulation mode,
-  switching a device off (failure injection).
+- **Config mode**: placing devices, IDs, descriptions, heights, bands, dish sizes, channel widths, asset
+  membership, link types, stream speed, position markers.
+- **Live mode**: physical attributes — position (drag), and later weather, TX power, switching a device off
+  (failure injection). *Open: can stream speed also be changed in Live mode?*
 
 ---
 
@@ -388,7 +401,7 @@ Values are typical, simplified for teaching.
 2. Map and placement — vector terrain, zoom, placing devices.
 3. Radio physics — line of sight, Fresnel, weather loss.
 4. Network — routing, shared capacity, UDP streams, handover.
-5. Run mode — live graphs, packet flow, event log.
+5. Live mode — drag-to-move, CC dashboard, packet flow, event log.
 6. Advisor and recommendations.
 
 Rough size: medium (≈10–15k lines), similar to Scanarr plus a map; a few sessions per milestone.
@@ -403,7 +416,11 @@ Rough size: medium (≈10–15k lines), similar to Scanarr plus a map; a few ses
   Current lean: sandbox with the communication goal of §3.2.
 - **How links get made** — decided (§4.3): heat maps, two-way closure.
 - **Device budget** — decided (§3.2): fixed counts.
-- Mobile routes: drawn waypoints? boat restricted to sea, car to roads?
+- Mobile routes — replaced by drag-to-move in Live mode (§6.2). Still open: is a boat restricted to sea and a
+  car to land/roads when dragged?
+- Can stream speed be changed in Live mode, or only in Config?
+- LEO in Live mode: real-time satellite motion or a speed-up control (e.g. ×60) so passes don't take 95 minutes?
+- What exactly the CC dashboard shows per node (proposal in §6.2).
 - Which device settings the MVP panel exposes (rest default).
 - Where the simulation runs (browser vs Python backend), map rendering approach, propagation model details.
 - Reference test scenarios with expected results (acceptance tests).
