@@ -60,56 +60,85 @@ the link if needed). Its numbers are illustrative worked examples, not engine ou
 > **Establish communication between end devices (assets) and the command center over a wide terrain**, and keep
 > it while the scenario runs.
 
-Starting restrictions (keep it simple first):
+Starting restrictions (decided 2026-12-01; keep it simple first — **stick to these limits**):
 
-- **Exactly one command center (CC)**.
-- **At most 5 assets**.
-- Assets are a mix, e.g. **one movable** (boat or car) and **one fixed**, etc.
-- Relay devices in between: radio towers, microwave links, satellites, ground station.
-- A **device limit / budget** applies so the answer isn't "a tower everywhere"
-  (proposed: max 4 towers, 3 microwave pairs, 3 satellite terminals).
+| Node | Count | Notes |
+|---|---|---|
+| Command center (CC) | exactly 1 | placed by the user |
+| Ground station (GS) | exactly 1 | **separate node**, placed by the user; needs line of sight to the CC |
+| Microwave towers | exactly 2 | one at the GS, one at the CC, forming one directional P2P link |
+| Cluster radio towers | exactly 2 (A and B) | omnidirectional; each forms one cluster |
+| Assets | up to 5 | e.g. one movable (boat or car), one fixed, etc. |
+| Satellite | 1 | GEO or LEO, chosen per scenario (§4.4) |
+
+The whole connection depends on **strategic placement**: GS + microwave towers, cluster towers + their assets,
+and (for LEO) being in range of the satellite when it passes.
 
 ### 3.3 Networks it must be able to simulate
 
-- **MANET / mesh** (assets and towers relaying for each other),
-- **SATCOM**: radio / asset → satellite → ground station,
-- **Point-to-point microwave** backhaul.
+- **MANET / mesh** (assets relaying for each other inside a cluster),
+- **SATCOM**: cluster tower or SATCOM asset → satellite → ground station,
+- **Point-to-point microwave**: ground station ↔ command center.
 
 ---
 
-## 4. Nodes and link types
+## 4. Network model (decided)
 
-### 4.1 Nodes
+### 4.1 The chain
 
-- **Command center**: one node with three ways in — its **own radio tower** (mesh), **microwave dishes** (P2P),
-  and the **ground station** (satellite). The ground station is part of the CC.
-- **Assets**: have a **built-in mesh radio** (they can talk to towers and to each other), plus an **optional
-  satellite terminal** (toggle; e.g. on for the boat, off for a small sensor post).
-- **Radio towers**: relays; can carry a mesh radio, microwave dishes, and optionally a satellite terminal.
-- **Satellite**: one, geostationary to start.
+> **Assets** —mesh→ **Cluster tower A / B** —uplink→ **Satellite** —downlink→ **Ground station**
+> —microwave P2P→ **Command center**
+>
+> plus **SATCOM assets** —uplink→ **Satellite** directly.
 
-### 4.2 Link types
+- A **flat network** among assets; **radio towers are cluster gateways**; the **ground station is the final
+  gateway** into the command center.
+- Cluster towers have **no terrestrial link** to each other or to the GS: their only way to the CC is the
+  satellite. The satellite is therefore a shared bottleneck and (for LEO) a timing dependency.
 
-| Link | Technology | Behaviour |
-|---|---|---|
-| Asset ↔ asset | Mesh radio (UHF) | Omni antennas, short–medium range, both may move |
-| Asset ↔ tower | Mesh radio | Tower = stronger, higher node in the same mesh |
-| Tower ↔ tower | Mesh radio **or** microwave P2P | Microwave: dishes, strict line of sight, fixed only, much higher capacity |
-| Asset ↔ satellite | SATCOM terminal | Works almost anywhere with sky view; low capacity, high delay |
-| Tower ↔ satellite | SATCOM terminal | Satellite backhaul for a remote tower |
-| Satellite ↔ ground station | SATCOM | The way down to the CC |
+### 4.2 Assets and clusters
 
-The link *type* says who talks to whom; the *technology* on it decides how it behaves.
+- Each asset has a built-in radio and **one membership setting: Cluster A, Cluster B, or SATCOM**.
+- **Cluster member**: joins only its own cluster. It links to tower A directly or **through other members of
+  cluster A** (multi-hop mesh). Assets can be spread around the tower; maximum reach depends on placing members
+  in a chain away from the tower. All five assets may be assigned to one cluster.
+- **Membership is strict**: an asset set to cluster A never uses tower B or B's members, even if it sits next to
+  them (a deliberate, teachable mistake: "in range of B, useless to A").
+- **SATCOM asset**: joins no cluster; it looks for the satellite and links to it directly (needs its terminal
+  inside the footprint with sky view).
+- **Long chains get slow**: the mesh shares one channel, so each hop roughly halves capacity and adds delay — the
+  realistic range-vs-throughput trade-off, visible in the graphs.
 
-### 4.3 Two realism rules
+### 4.3 How links form
 
-1. **Mesh shares one channel.** All mesh nodes take turns on the same frequency, so capacity is shared, and
-   each extra hop roughly halves what's left. Microwave pairs each have their own dedicated capacity.
-2. **Start with one GEO satellite**: always overhead, fixed ≈250 ms one-way delay. LEO passes (satellite comes
-   and goes, lower delay) come later.
+- **Heat maps.** Every antenna (omnidirectional or sector) has a coverage heat map. A link forms where two nodes
+  are inside each other's coverage **with enough signal strength**.
+- **A link must close in both directions.** The weaker direction decides (e.g. a tower may reach a 5 W boat
+  radio, but the tower must also hear the boat).
+- Microwave P2P (GS ↔ CC): directional dishes, strict line of sight with Fresnel clearance.
+- Satellite links are **not** heat-map intersections on the map: the satellite is overhead with a footprint.
+  A satellite link needs the terminal inside the footprint, **clear sky view** toward the satellite (terrain or
+  buildings can block it, worse at low elevation), and enough signal for the current satellite position.
 
-Typical design: boat uses mesh near shore and falls back to satellite when out of range; outpost uses mesh to a
-tower, then microwave to the CC; car uses mesh hops through towers.
+### 4.4 Satellite modes (scenario setting)
+
+| Mode | Behaviour |
+|---|---|
+| **GEO (single)** | Appears fixed in the sky; the **whole area is inside its range**. Link is always available unless blocked. ≈250 ms one-way delay (ground → satellite → ground). Simplest; the MVP default. |
+| **LEO (single, moving)** | Moves along its orbit; you **wait for it to come into range**. Visible only during passes (order of ≈10 min per ≈95-min orbit). **Signal strength varies with orbital position**: overhead it is closest (≈550 km), near the horizon it is ≈3× farther (≈10 dB weaker) and more easily blocked by terrain. Low delay (a few ms per hop). |
+
+- Bent-pipe relay: an uplinking node and the GS must both see the satellite **at the same time**. The region is
+  small compared with a footprint, so in practice this is about timing (LEO) and sky blockage.
+- The satellite's capacity is **shared** by both cluster uplinks and any SATCOM assets.
+- Later: a small LEO constellation (3–4 satellites, handover between them, short gaps).
+
+### 4.5 Earlier, superseded ideas (kept for history)
+
+- Command center with its own mesh tower and built-in ground station (now: GS is separate, CC reached by microwave).
+- Free-form towers, tower-to-tower mesh/microwave links and a device budget of 4 towers / 3 microwave pairs /
+  3 satellite terminals (now: fixed counts in the table above).
+- Assets with an optional satellite terminal used as automatic fallback when out of tower range (now: SATCOM is
+  an explicit membership choice per asset).
 
 ---
 
@@ -178,8 +207,10 @@ When Run is pressed:
 - **On the map**: packet "dots" flow along each asset's route, coloured by health; routes redraw when they change;
   link lines show load %.
 - **Per asset (live graphs)**: data rate (sent vs received), **packet loss %**, **delay**, **jitter**,
-  **signal strength / SNR**, and the **current routing path** (e.g. *Boat → T2 → MW-1 → CC*,
-  *Car → SAT → GS → CC*).
+  **signal strength / SNR**, and the **current routing path** (e.g. *Boat → Car → Tower A → SAT → GS → MW → CC*,
+  *Outpost (SATCOM) → SAT → GS → MW → CC*).
+- **LEO mode**: the satellite's position, elevation and signal strength over time; the timeline marks pass
+  windows; between passes the event log reports the outage.
 - **Event log** explaining *why*: e.g. "00:14 Boat behind Kestrel — T2 lost, rerouted via satellite, delay
   40 → 290 ms"; "R1–R2 lost: ridge blocks line of sight, mesh rerouted via R3"; "Kestrel–Tern 80 GHz down: fog
   adds 16 dB".
@@ -195,21 +226,26 @@ Values are typical, simplified for teaching.
 | Setting | Range | When set |
 |---|---|---|
 | Position | anywhere on land | before Run |
-| Tower height | 10–60 m (default 30) | before Run |
-| Mesh radio | same as a radio tower | before Run |
-| Microwave dishes | up to 3 | before Run |
-| Ground station dish | 2.4–9 m (default 3.7 m) | fixed |
+| Microwave tower | one, part of the GS ↔ CC link | before Run |
 
-### Radio tower (mesh relay)
+### Ground station (exactly 1, separate node)
+| Setting | Range | When set |
+|---|---|---|
+| Position | anywhere on land, line of sight to the CC | before Run |
+| Dish | 2.4–9 m (default 3.7 m) | fixed |
+| Microwave tower | one, part of the GS ↔ CC link | before Run |
+
+### Cluster radio tower (exactly 2: A and B)
 | Setting | Range |
 |---|---|
 | Height | 10–60 m |
 | Mesh band | UHF ≈400 MHz (long range, slower) or L/S ≈1.3–2.5 GHz (shorter, faster) |
 | TX power | 1–20 W (30–43 dBm) |
-| Antenna | omni 2–9 dBi or sector 12–17 dBi |
+| Antenna | **omnidirectional** 2–9 dBi (sector antennas: later) |
 | Channel width | 1.25–20 MHz |
+| Satellite terminal | built in (its only backhaul) |
 
-### Microwave link (pair of dishes)
+### Microwave link (GS ↔ CC, one pair of dishes)
 | Setting | Range |
 |---|---|
 | Band | 6, 11, 18, 23, 80 GHz |
@@ -219,15 +255,17 @@ Values are typical, simplified for teaching.
 | Channel width | 7–112 MHz (80 GHz: 250–2000 MHz) |
 | Modulation | adaptive QPSK–4096-QAM, or fixed |
 
-### Satellite (1, geostationary)
+### Satellite (1; GEO or LEO per scenario, see §4.4)
 | Setting | Value |
 |---|---|
+| Mode | GEO (fixed, whole area in range) or LEO (moving, pass windows) |
 | Band | Ku (14 GHz up / 12 GHz down) or Ka (30 / 20 GHz) |
 | Shared capacity | 20–100 Mbps pool shared by all terminals |
-| Delay | ≈250 ms one way |
-| Position | fixed by the scenario |
+| Delay | GEO ≈250 ms one way · LEO a few ms per hop |
+| Signal | GEO steady · LEO varies with orbital position (≈10 dB weaker near the horizon than overhead) |
+| Position / orbit | fixed by the scenario |
 
-### Satellite terminal (on an asset or tower)
+### Satellite terminal (on each cluster tower and each SATCOM asset)
 | Setting | Range |
 |---|---|
 | Dish | 0.45–1.2 m (stabilised on boats/vehicles) |
@@ -241,7 +279,7 @@ Values are typical, simplified for teaching.
 | Type | fixed post, vehicle, boat | before Run |
 | Antenna height | post 3–10 m, vehicle 2–3 m, boat 3–8 m | before Run |
 | Mesh radio | 1–20 W, 0–6 dBi | before Run |
-| Satellite terminal | on / off | before Run |
+| **Membership** | **Cluster A, Cluster B, or SATCOM** | before Run |
 | Route & speed | car 0–100 km/h, boat 0–40 km/h | live |
 | **Stream rate** | **0.05–20 Mbps** | **live** |
 
@@ -251,8 +289,8 @@ Values are typical, simplified for teaching.
   appear in mockups as future options.
 
 ### What can change when
-- **Fixed by the scenario**: map, satellite slot, legal power limits per band.
-- **Set before Run (design time)**: placing devices, heights, bands, dish sizes, channel widths.
+- **Fixed by the scenario**: map, satellite mode and slot/orbit, legal power limits per band.
+- **Set before Run (design time)**: placing devices, heights, bands, dish sizes, channel widths, asset membership.
 - **Live during Run**: stream rates, asset routes and speed, weather, TX power (within limits), modulation mode,
   switching a device off (failure injection).
 
@@ -260,22 +298,28 @@ Values are typical, simplified for teaching.
 
 ## 8. Decision rules (rule engine)
 
-1. **A link exists** if both ends share a technology, SNR supports at least QPSK, and line of sight is clear.
-   Microwave is strict: **60 % of the first Fresnel zone clear**. Mesh tolerates a ridge but pays diffraction loss.
+1. **A link exists** when the two nodes are inside each other's heat map with enough signal, **in both
+   directions** (the weaker direction decides), and SNR supports at least QPSK. Microwave is strict: **60 % of
+   the first Fresnel zone clear**. Mesh tolerates a ridge but pays diffraction loss. Satellite: terminal inside
+   the footprint with clear sky view, enough signal for the current satellite position.
 2. **Adaptive modulation**: step **down immediately** when SNR falls; step **up only after 5 s stable with 3 dB
    to spare** (hysteresis, no flapping).
 3. **Capacity** = channel width × bits/symbol × coding rate. On mesh, shared by all nodes on the channel;
    each hop roughly halves it.
-4. **Routing prefers terrestrial links**; satellite is the fallback (delay, shared capacity). Avoid links > 90 %
-   load. Change route only if the current one fails or another is clearly better (≈20 %) — hysteresis.
-5. **Handover**: a moving asset switches tower when the new one is **3 dB stronger for 2 s**. No terrestrial
-   path → satellite if the asset has a terminal.
+4. **Routing inside a cluster**: a member reaches its tower directly or via other members of the **same
+   cluster** only; choose the path with fewest hops / best capacity; avoid links > 90 % load; change route only
+   if the current one fails or another is clearly better (≈20 %) — hysteresis.
+5. **Strict membership**: cluster A members never use tower B or B's members. SATCOM assets never join a
+   cluster. A moving cluster member that loses every path to its cluster is **out of contact** (no automatic
+   satellite fallback in the MVP).
+5a. **Backhaul**: cluster towers and SATCOM assets reach the GS only through the satellite; the uplinking node
+   and the GS must see the satellite at the same time (LEO: only during passes).
 6. **Overload**: UDP excess dropped, shared equally by the assets on that link.
 7. **Legal limits**: exceeding the power/EIRP limit is **allowed (sandbox) but flagged red** with an explanation.
 8. **Weather** recalculated every tick: rain matters above ≈10 GHz; fog mainly at 80 GHz
    (dense fog ≈2 dB/km at 80 GHz, a fraction of a dB/km at 18 GHz, negligible at 6 GHz).
-9. **Device limits**: 1 CC, ≤ 5 assets, relay budget (proposed ≤ 4 towers, ≤ 3 microwave pairs,
-   ≤ 3 satellite terminals).
+9. **Device limits** (fixed): 1 CC, 1 GS, 2 microwave towers (GS ↔ CC), 2 cluster towers (A, B), ≤ 5 assets,
+   1 satellite.
 10. **Alerts**: link load 70 / 90 / 100 %, fade margin < 3 dB, link down, route change, handover.
 
 ---
@@ -357,9 +401,16 @@ Rough size: medium (≈10–15k lines), similar to Scanarr plus a map; a few ses
   simulation.
 - **Game or sandbox**: missions with goals ("get MP-1 talking to HQ through the mountains") vs free play.
   Current lean: sandbox with the communication goal of §3.2.
-- **Exact device budget** numbers (proposal in §3.2 / §8 rule 9).
+- **How links get made** — decided (§4.3): heat maps, two-way closure.
+- **Device budget** — decided (§3.2): fixed counts.
+- Mobile routes: drawn waypoints? boat restricted to sea, car to roads?
+- Which device settings the MVP panel exposes (rest default).
+- Where the simulation runs (browser vs Python backend), map rendering approach, propagation model details.
+- Reference test scenarios with expected results (acceptance tests).
+- Save / load scenarios as a file.
 - **Which map scenarios first** (islands, mountains, fog, urban, rural).
-- Later features: TCP toggle, stream priority, multiple stream types, LEO satellites, HF/ionosphere, sea state.
+- Later features: TCP toggle, stream priority, multiple stream types, LEO constellation (3–4 satellites), sector
+  antennas, satellite fallback for cluster members, HF/ionosphere, sea state.
 
 ## 12. Working agreements
 
