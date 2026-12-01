@@ -1,0 +1,8 @@
+# RF Lab keeps no data, so following :latest is fine here: `docker compose pull && docker compose up -d` updates it.
+services:
+  rf-lab:
+    image: ghcr.io/mohammed-iris/rf-lab:latest
+    container_name: rf-lab
+    ports:
+      - "9800:9800"
+    restart: unless-stopped

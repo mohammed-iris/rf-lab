@@ -1,0 +1,71 @@
+# Technology profile: what is normal, what is legal, and why. The advisor checks every setting against it.
+# Numbers are typical values for teaching, not a compliance reference: limits differ by country and change
+# over time. Check your own regulator (in the UAE: TDRA) before relying on any of them.
+id: wifi-5ghz
+name: Wi-Fi · 5 GHz
+service: wifi5
+
+defaults:
+  tx_power: { value: 20, unit: dBm }
+  tx_gain_dbi: 5
+  frequency_hz: 5.5e9
+  bandwidth_hz: 80.0e6
+  distance_m: 30
+  extra_loss_db: 10
+  rx_gain_dbi: 3
+  noise_figure_db: 6
+  modulation: 64
+
+params:
+  tx_power_dbm:
+    label: TX power
+    unit: dBm
+    typical: [14, 23]
+    max: 30
+    high: Enterprise access point datasheets list roughly 20–25 dBm per radio at most, and they're usually run lower so neighbouring cells don't overlap too much.
+    too_high: More power doesn't fix a Wi-Fi link. A phone only sends about 15–20 dBm back, so the AP would shout and still not hear it, and it would interfere with every AP on the same channel for a long way.
+    low: Below about 10 dBm the cell becomes very small. That's fine for dense deployments, but check coverage.
+  tx_gain_dbi:
+    label: TX antenna gain
+    unit: dBi
+    typical: [2, 6]
+    max: 12
+    high: Indoor APs use 3–6 dBi omni antennas. High-gain directional antennas are for outdoor point-to-point links, and the extra gain counts against the EIRP limit.
+  rx_gain_dbi:
+    label: RX antenna gain
+    unit: dBi
+    typical: [0, 5]
+    max: 10
+    high: Phones and laptops have small built-in antennas, usually around 0–3 dBi.
+  noise_figure_db:
+    label: Noise figure
+    unit: dB
+    typical: [4, 8]
+    max: 15
+    low: Consumer Wi-Fi radios rarely beat about 4 dB; below that is lab-grade low-noise amplifier territory.
+    high: A noise figure this high wastes your SNR. Typical client radios are around 5–7 dB.
+  distance_m:
+    label: Distance
+    unit: m
+    typical: [1, 50]
+    max: 300
+    high: Indoor 5 GHz Wi-Fi rarely works past a few tens of metres through walls. Outdoor links over hundreds of metres need directional antennas.
+  bandwidth_hz:
+    label: Channel width
+    unit: Hz
+    allowed: [20.0e6, 40.0e6, 80.0e6, 160.0e6]
+    note: Wider channels carry more data but collect more noise (the noise floor rises 3 dB each time the width doubles) and there are fewer of them.
+  frequency_hz:
+    label: Frequency
+    unit: Hz
+    range: [5.150e9, 5.850e9]
+    note: 5 GHz Wi-Fi lives between 5.15 and 5.85 GHz, split into U-NII sub-bands with different rules.
+
+# Maximum EIRP by region and sub-band, in dBm. Simplified from FCC Part 15.407 and ETSI EN 301 893.
+eirp_limits:
+  - { region: ETSI (Europe and many others), from_hz: 5.150e9, to_hz: 5.350e9, dbm: 23, note: indoor only }
+  - { region: ETSI (Europe and many others), from_hz: 5.470e9, to_hz: 5.725e9, dbm: 30, note: radar detection (DFS) required }
+  - { region: FCC (USA), from_hz: 5.150e9, to_hz: 5.250e9, dbm: 36 }
+  - { region: FCC (USA), from_hz: 5.250e9, to_hz: 5.350e9, dbm: 30, note: DFS required }
+  - { region: FCC (USA), from_hz: 5.470e9, to_hz: 5.725e9, dbm: 30, note: DFS required }
+  - { region: FCC (USA), from_hz: 5.725e9, to_hz: 5.850e9, dbm: 36 }

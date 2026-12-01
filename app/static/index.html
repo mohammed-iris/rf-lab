@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RF Lab</title>
+<style>
+  body { margin: 0; background: #0B0F14; color: #E6EDF3; font: 16px/1.6 system-ui, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 48px 16px; }
+  h1 { font-size: 32px; margin: 0 0 8px; }
+  a { color: #4CC9F0; }
+  code { background: #121820; padding: 2px 6px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>RF Lab</h1>
+  <p>The simulation engine is running. The screens are still being designed.</p>
+  <p>Meanwhile you can try every calculation in the <a href="/api/docs">API explorer</a>: the link budget and advisor (<code>/api/link</code>), bits to QAM symbols (<code>/api/qam/symbols</code>) and a full analyzer frame (<code>/api/simulate</code>).</p>
+  <p id="v"></p>
+</main>
+<script>
+fetch('/api/health').then(r => r.json()).then(d => { document.getElementById('v').textContent = 'Version ' + d.version; });
+</script>
+</body>
+</html>

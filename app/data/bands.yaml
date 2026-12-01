@@ -1,0 +1,180 @@
+# The radio spectrum for the Spectrum explorer.
+# itu_bands: the standard ITU decade names. services: what lives where (ranges are typical worldwide
+# allocations; exact edges differ by country and region). Every service needs id, name, group, start_hz,
+# stop_hz and summary; the other fields are shown when present.
+
+itu_bands:
+  - { name: VLF, start_hz: 3.0e3,  stop_hz: 30.0e3 }
+  - { name: LF,  start_hz: 30.0e3, stop_hz: 300.0e3 }
+  - { name: MF,  start_hz: 300.0e3, stop_hz: 3.0e6 }
+  - { name: HF,  start_hz: 3.0e6,  stop_hz: 30.0e6 }
+  - { name: VHF, start_hz: 30.0e6, stop_hz: 300.0e6 }
+  - { name: UHF, start_hz: 300.0e6, stop_hz: 3.0e9 }
+  - { name: SHF, start_hz: 3.0e9,  stop_hz: 30.0e9 }
+  - { name: EHF, start_hz: 30.0e9, stop_hz: 300.0e9 }
+
+services:
+  - id: am
+    name: AM radio
+    group: broadcast
+    start_hz: 526.5e3
+    stop_hz: 1.7065e6
+    channel_hz: 9.0e3
+    modulation: AM (amplitude modulation)
+    travels: Ground wave by day, sky wave off the ionosphere at night
+    summary: The sound changes the carrier's amplitude. Long waves follow the Earth's curve, so one station covers a whole region.
+    why: Low frequencies hug the ground and bounce off the ionosphere at night, giving very long range from one tower.
+
+  - id: shortwave
+    name: Shortwave
+    group: broadcast
+    start_hz: 3.0e6
+    stop_hz: 30.0e6
+    channel_hz: 5.0e3
+    modulation: AM, SSB, digital (DRM)
+    travels: Sky wave, bouncing between ionosphere and ground
+    summary: International broadcasting and amateur radio. Signals hop around the planet off the ionosphere.
+    why: HF reflects off the ionosphere, so it reaches other continents without satellites or cables.
+
+  - id: fm
+    name: FM radio
+    group: broadcast
+    start_hz: 87.5e6
+    stop_hz: 108.0e6
+    channel_hz: 200.0e3
+    modulation: Analog FM, ±75 kHz deviation
+    travels: Line of sight, limited by the horizon
+    summary: Analog frequency modulation. The sound changes the carrier's frequency, not its amplitude.
+    why: Low enough to bend a little around buildings, high enough for small antennas and wide hi-fi channels.
+
+  - id: airband
+    name: Airband
+    group: aviation
+    start_hz: 108.0e6
+    stop_hz: 137.0e6
+    channel_hz: 8.33e3
+    modulation: AM voice, plus navigation beacons
+    travels: Line of sight (aircraft are high, so the range is long)
+    summary: Pilots and air traffic control talk here in AM, so two stations transmitting at once are both heard.
+    why: Right above FM; AM is kept so overlapping transmissions are audible instead of one blocking the other.
+
+  - id: lte
+    name: 4G / 5G cellular
+    group: cellular
+    start_hz: 700.0e6
+    stop_hz: 2.69e9
+    channel_hz: 20.0e6
+    modulation: OFDM with QPSK to 256-QAM
+    travels: Line of sight plus reflections, cells of a few hundred metres to tens of km
+    summary: Mobile networks use many bands across this range. Low bands give coverage, high bands give capacity.
+    why: The sweet spot between range through walls (lower) and wide channels for speed (higher).
+
+  - id: gps
+    name: GPS L1
+    group: navigation
+    start_hz: 1.56342e9
+    stop_hz: 1.58742e9
+    channel_hz: 2.046e6
+    modulation: BPSK spread spectrum
+    travels: From satellites 20,000 km up; arrives below the noise floor
+    summary: Satellite positioning. The signal is weaker than the noise and is pulled out with spreading codes.
+    why: L band passes through the atmosphere and rain almost untouched.
+
+  - id: wifi24
+    name: Wi-Fi 2.4 GHz
+    group: wifi
+    start_hz: 2.400e9
+    stop_hz: 2.4835e9
+    channel_hz: 20.0e6
+    modulation: OFDM with BPSK to 1024-QAM
+    travels: Indoors, tens of metres through a few walls
+    summary: The ISM band, shared with Bluetooth and microwave ovens. Only three non-overlapping 20 MHz channels.
+    why: Licence-free worldwide, and long enough wavelength to get through walls.
+
+  - id: wifi5
+    name: Wi-Fi 5 GHz
+    group: wifi
+    start_hz: 5.150e9
+    stop_hz: 5.850e9
+    channel_hz: 80.0e6
+    modulation: OFDM with BPSK to 1024-QAM
+    travels: Indoors, shorter range than 2.4 GHz
+    summary: Many more channels than 2.4 GHz, so wider 80 and 160 MHz channels fit. Some sub-bands need radar detection (DFS).
+    why: Plenty of licence-free spectrum for speed, at the cost of more loss through walls.
+
+  - id: wifi6e
+    name: Wi-Fi 6 GHz
+    group: wifi
+    start_hz: 5.925e9
+    stop_hz: 7.125e9
+    channel_hz: 160.0e6
+    modulation: OFDM up to 1024-QAM (4096 in Wi-Fi 7)
+    travels: Indoors, roughly one room to a few rooms
+    summary: Wi-Fi 6E and 7. Clean spectrum with room for 160 and 320 MHz channels. Availability depends on the country.
+    why: Huge, uncrowded bandwidth for multi-gigabit speeds.
+
+  - id: sat-c
+    name: Satellite C band
+    group: satellite
+    start_hz: 4.0e9
+    stop_hz: 8.0e9
+    channel_hz: 36.0e6
+    modulation: QPSK, 8PSK, APSK
+    travels: Space to ground; barely affected by rain
+    summary: The classic TV and data satellite band, with large dishes. Reliable in tropical rain.
+    why: Rain hardly attenuates it, so it's chosen where storms are heavy.
+
+  - id: sat-x
+    name: Satellite X band
+    group: satellite
+    start_hz: 8.0e9
+    stop_hz: 12.0e9
+    channel_hz: 36.0e6
+    modulation: QPSK and higher
+    travels: Space to ground, and radar
+    summary: Mostly military satellite links and radar (including marine radar around 9.4 GHz).
+    why: Good balance of antenna size, resolution for radar, and rain tolerance.
+
+  - id: sat-ku
+    name: Satellite Ku band
+    group: satellite
+    start_hz: 12.0e9
+    stop_hz: 18.0e9
+    channel_hz: 36.0e6
+    modulation: QPSK, 8PSK, APSK (DVB-S2)
+    travels: Space to ground; heavy rain causes fades
+    summary: Direct-to-home satellite TV and VSAT. Small dishes, but rain can drop the signal.
+    why: Higher frequency means smaller dishes for the same gain.
+
+  - id: sat-ka
+    name: Satellite Ka band
+    group: satellite
+    start_hz: 26.5e9
+    stop_hz: 40.0e9
+    channel_hz: 250.0e6
+    modulation: Adaptive, QPSK up to 32APSK
+    travels: Space to ground; strong rain fade
+    summary: High-throughput broadband satellites. Lots of bandwidth, needs adaptive coding to ride out rain.
+    why: Very wide channels for speed, with tight spot beams.
+
+  - id: microwave
+    name: Microwave links
+    group: microwave
+    start_hz: 6.0e9
+    stop_hz: 42.0e9
+    channel_hz: 56.0e6
+    modulation: QPSK up to 4096-QAM, adaptive
+    travels: Point to point, needs clear line of sight (Fresnel zone)
+    summary: Licensed backhaul between towers. Narrow beams from dish antennas, kilometres per hop.
+    why: Lower bands for long hops, higher bands for short, high-capacity hops; rain fade grows with frequency.
+
+  - id: eband
+    name: E-band
+    group: microwave
+    start_hz: 71.0e9
+    stop_hz: 86.0e9
+    channel_hz: 2.0e9
+    modulation: QPSK up to 128-QAM
+    travels: Point to point, a few km at most because of rain
+    summary: Multi-gigabit short hops with very wide channels.
+    why: Gigahertz of spectrum per link, so capacity matches fibre over short distances.
