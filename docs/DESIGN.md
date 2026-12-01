@@ -486,7 +486,15 @@ Reference set-ups with expected results; they become the acceptance tests.
 - **Propagation model**: free-space loss; terrain line of sight from the height data plus single-ridge
   (knife-edge) diffraction loss; clutter loss by land cover; rain and fog loss from the standard ITU tables
   (ITU-R P.838 rain, P.840 fog/cloud); satellite slant range by elevation.
-- Packaging unchanged: the Docker image serves the static front end.
+- **Deployment (decided 2026-12-01)**: the MVP is a static web app (no server, database or login; scenarios
+  saved as files). It is published on **GitHub Pages, public** (the repo is public; anyone with the link can use it).
+  - Release flow, same habit as Scanarr: every PR runs the tests and the acceptance scenarios and builds a
+    preview; publishing a release `vX.Y.Z` updates the Pages site; the app shows its version and "new version
+    available".
+  - The Python engine becomes test reference values only; the app itself is browser code. A server returns only
+    if a later feature needs one (e.g. sharing scenarios online).
+  - Proposed alongside (not yet confirmed): the same build as a Docker image on `ghcr.io` for the NAS / offline use.
+  - Later options: installable offline app (PWA), a small server for shared scenarios.
 - **Packaging/release**: same as Scanarr — Docker image, GitHub Actions CI on PRs, publishing a GitHub
   release tagged `vX.Y.Z` (must match `app/version.py`) builds `ghcr.io/mohammed-iris/rf-lab:X.Y.Z` and
   `:latest` for amd64 + arm64. RF Lab keeps no data, so following `:latest` in compose is fine.
