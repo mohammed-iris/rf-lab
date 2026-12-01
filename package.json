@@ -1,0 +1,20 @@
+{
+  "name": "rf-lab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RF Lab: a teaching simulator for radio links between field assets and a command center",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 9800",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.1.4"
+  }
+}
