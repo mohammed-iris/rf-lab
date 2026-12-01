@@ -1,7 +1,9 @@
 # RF Lab — instructions for Claude
 
-- **Read `docs/DESIGN.md` first.** It records every design decision so far and is the source of truth.
-- The project is in the **design phase**: discuss and mock up, but don't write feature code until Iris says the
-  design is approved.
+- **Read `docs/DESIGN.md` first.** It records every design decision and is the source of truth.
+- The MVP design is **approved** (2026-12-01) and being built. Anything outside the MVP is still design: discuss
+  and mock up before coding.
 - When a decision is made or changed, update `docs/DESIGN.md` in the same session.
-- Existing engine code lives on the `engine` branch (PR #1) until it is merged.
+- Stack: TypeScript + Vite, no UI framework. `src/sim/` = simulation (pure, tested), `src/ui/` = interface.
+- Before pushing: `npm run typecheck && npm test && npm run build`.
+- The Python engine (PR #1, branch `engine`) is kept unmerged as a reference for the maths.

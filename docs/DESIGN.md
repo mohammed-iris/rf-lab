@@ -1,6 +1,6 @@
 # RF Lab — design document
 
-Status: **design phase** (December 2026). Nothing below is final until Iris approves it.
+Status: **MVP design approved** (2026-12-01); MVP built in TypeScript (branch `mvp`). Later features are still design.
 This file is the single source of truth for the project. Every decision made in design discussions is recorded
 here; update it whenever a decision changes.
 
@@ -477,7 +477,21 @@ Reference set-ups with expected results; they become the acceptance tests.
 ## 12. Architecture and current code
 
 - **Backend**: Python, FastAPI, NumPy. **Data**: YAML (bands, technology profiles), validated on load.
-- **Front end**: web page (not built yet; design first).
+- **MVP implementation (2026-12-01)**: TypeScript + Vite, no UI framework. `src/sim/` holds the simulation
+  (terrain, propagation, satellite, network evaluation, events, advisor, examples) with no browser code;
+  `src/ui/` holds the map, panels and dashboard; `tests/` holds the reference and acceptance tests (vitest).
+  Implementation choices made while building, within the approved design:
+  - Ground radios use the worse of free-space and two-ray plane-earth loss, plus knife-edge diffraction only for
+    real terrain obstructions; this gives realistic mesh ranges (≈20 km asset → tower, ≈5 km asset → asset on UHF).
+  - Coded modulation thresholds per technology: OFDM mesh (QPSK 1/2 at 5 dB … 1024-QAM 5/6 at 33 dB,
+    15 kHz subcarriers, 65 % airtime after channel access), single-carrier microwave (QPSK … 4096-QAM),
+    DVB-S2 style satellite (QPSK 1/4 … 32APSK 9/10).
+  - Shared capacity is applied stage by stage with equal-share loss: cluster mesh airtime → each satellite uplink
+    carrier → satellite pool (limited by the downlink) → microwave GS ↔ CC.
+  - The whole region sees the satellite at the same elevation/azimuth (a footprint is far larger than the region);
+    terrain and city buildings (below 20°) can still block an individual node's sky view.
+  - LEO: one satellite at 550 km (≈95.5 min orbit), max elevation ≈61°, minimum usable elevation 10°.
+  - Built-in examples: Strait of Mist baseline (GEO), Greyridge relay over the mountains, Strait of Mist LEO pass.
 - **Decided (2026-12-01)**: the **simulation runs in the browser** (TypeScript) so dragging updates instantly.
   The Python engine's tests become the **reference values** to check the TypeScript maths against; Python can
   still serve the detail views later.
@@ -526,7 +540,7 @@ Reference set-ups with expected results; they become the acceptance tests.
   stepping and mobility, recommendation engine.
 
 ### Proposed milestones
-1. Engine — mostly done (PR #1).
+1. Engine — Python reference (PR #1, kept unmerged); TypeScript simulation core done in the MVP.
 2. Map and placement — vector terrain, zoom, placing devices.
 3. Radio physics — line of sight, Fresnel, weather loss.
 4. Network — routing, shared capacity, UDP streams, handover.
