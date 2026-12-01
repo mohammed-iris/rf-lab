@@ -55,6 +55,16 @@ the link if needed). Its numbers are illustrative worked examples, not engine ou
 - Map controls: zoom in/out, breadcrumb (e.g. "Realm › Strait of Mist"), layer toggles (terrain contours,
   fog/weather, coverage, links, Fresnel zones), legend (up / low margin / down / satellite / active route).
 
+### 3.1a Map region (decided 2026-12-01)
+
+- **One region ≈100 × 80 km** (so UHF ranges of 10–30 km are meaningful), with four terrain types:
+  - **Mountains** — ridge shadow, a reason for mesh hops;
+  - **Coast, sea and two islands** — long paths over water, natural place for SATCOM assets;
+  - **A small city** — clutter loss;
+  - **Open plains** — the easy baseline.
+- The salt flats / desert from the mockups are dropped for the MVP (they add nothing over plains).
+- **Zoom**: whole region down to about a 1 km view. **No indoor** zoom.
+
 ### 3.2 Goal of a scenario
 
 > **Establish communication between end devices (assets) and the command center over a wide terrain**, and keep
@@ -209,6 +219,24 @@ There is **no Run button**. The map is always in one of two modes.
   antennas, channel widths, satellite mode…).
 - Everything considered during the planning phase is set here.
 
+### 6.1a Config panel fields (decided 2026-12-01)
+
+Show the settings that teach something; default the rest (an "Advanced" section can expose defaults later).
+
+| Device | Shown | Defaulted |
+|---|---|---|
+| Command center | ID, description, position | – |
+| Ground station | ID, description, position | dish 3.7 m |
+| Microwave pair | band (6–80 GHz), dish size, tower heights | power and channel width per band, adaptive modulation |
+| Cluster tower | ID, description, position, height, TX power, mesh band (UHF or L/S) | omni antenna gain, channel width, noise figure |
+| Asset | ID, description, icon (post / car / boat, cosmetic), position, cluster A / B / SATCOM, stream Mbps, TX power | antenna height and gain by icon, terminal dish |
+| Satellite | GEO or LEO, band (Ku or Ka), shared capacity | LEO orbit preset (550 km, ≈95 min) |
+| Environment | rain, fog | – |
+
+### 6.1b Save and load (decided)
+
+- Download / upload a scenario as a file, plus **2–3 built-in example scenarios**.
+
 ### 6.2 Live mode (operation)
 
 - Change **physical attributes**, chiefly **position: click and drag** a node on the map, and observe the
@@ -350,9 +378,67 @@ Values are typical, simplified for teaching.
 
 ---
 
-## 9. Detail views (from the first design round)
+## 9. What RF Lab teaches (decided 2026-12-01)
 
-### 9.1 Spectrum explorer
+We teach **one chain of cause and effect**, from a power setting to the Mbps arriving at the command center,
+and the app lets you zoom along it:
+
+> **Power → antenna → loss on the path → signal at the receiver vs noise → SNR → modulation → capacity →
+> received Mbps**
+
+### 9.1 Topics
+
+| # | Topic | What you learn | Where it shows | MVP? |
+|---|---|---|---|---|
+| 1 | Power and units | W, mW, dBm; dB vs dBm vs dBi; +3 dB = ×2, +10 dB = ×10 | Every power field has a W/mW/dBm toggle; hover shows "20 W = 43 dBm" | yes |
+| 2 | Frequency | carrier frequency, wavelength, antenna size, bands, why each service lives where | Band picker shows the band on the spectrum ruler; Spectrum explorer | basic (band on ruler); full explorer later |
+| 3 | Antennas | gain, omni vs dish, beamwidth, height, EIRP | Heat map changes shape/reach with antenna or height | yes |
+| 4 | Signal loss | free-space loss vs distance and frequency, terrain, Fresnel zone, ridge diffraction, clutter, rain and fog, satellite slant range | Path profile of any link; heat maps; rain slider | yes |
+| 5 | Noise | thermal noise, bandwidth raises the noise floor (+3 dB per doubling), noise figure | Link budget view | yes |
+| 6 | Signal quality | received level (dBm), SNR (dB), fade margin, sensitivity | CC dashboard, per link | yes |
+| 7 | Modulation | QPSK…1024-QAM, bits per symbol, constellation, EVM, BER vs SNR, adaptive modulation, coding | Each live link shows its current QAM; Symbol lab for the deep dive | yes (Symbol lab later) |
+| 8 | Bandwidth and capacity | channel width, symbol rate, subcarriers (OFDM) vs single carrier, Shannon limit vs real throughput | Capacity breakdown, e.g. "20 MHz → subcarriers × 6 bits × coding = X Mbps" | basic; subcarrier deep dive later |
+| 9 | Network effects | shared mesh airtime, hops, bottleneck, aggregation, delay (GEO ≈250 ms), jitter, packet loss, UDP | CC dashboard, routes, link load % | yes |
+| 10 | Real-world limits | legal EIRP limits, datasheet-style values (TX power, sensitivity per modulation, dish gain), trade-offs | Advisor warnings; device presets | yes |
+
+- **OFDM vs single carrier** is taught explicitly: mesh radios, Wi-Fi and LTE use **OFDM** (many subcarriers,
+  each carrying QAM); microwave links and satellites mostly use a **single carrier**. Topic 8 therefore differs
+  by link type.
+- **MVP depth**: topics 1, 3, 4, 5, 6, 7, 9, 10 through the map, dashboard and "why" cards. After the MVP:
+  subcarrier deep dive, full Spectrum explorer, Symbol lab, Analyzer.
+- **Vendor specifics**: realistic, generic **datasheet-style presets** (e.g. "typical UHF tactical radio",
+  "typical 18 GHz link", "typical Ku terminal"), **no real brand names** (verifying real datasheets is slow).
+
+### 9.2 How it teaches
+
+1. **Every number is clickable**: a "why" card shows the formula with the real numbers plugged in
+   (e.g. free-space loss = 20 log d + 20 log f + 32.44 = 134.9 dB).
+2. **Zoom through the layers**: map → link → link budget → constellation → subcarriers, one click deeper each
+   time. This is the core teaching device.
+3. **Cause → effect highlighting**: change one thing and the chain lights up (power ↑ → SNR +6 dB → 64-QAM →
+   256-QAM → +33 % capacity).
+4. **Advisor**: flags unrealistic or illegal values and explains why.
+5. **Missions (later)**: short challenges per concept (e.g. "connect asset 3 without raising power" teaches hops).
+
+---
+
+## 10. Acceptance scenarios (decided 2026-12-01)
+
+Reference set-ups with expected results; they become the acceptance tests.
+
+1. **Baseline**: everything in range, GEO satellite → all connected, received = sent, delay ≈250+ ms.
+2. **Ridge shadow**: an asset behind a mountain reaches its tower through another member, at lower speed.
+3. **Strict membership**: an asset inside B's coverage but set to A is disconnected.
+4. **Overload**: five assets on one cluster exceed the satellite capacity → every asset loses the same share.
+5. **LEO**: outage between passes, countdown, comm window; weaker signal near the horizon.
+6. **Rain 50 mm/h**: satellite rate drops while the mesh is unaffected.
+7. **GS ↔ CC microwave blocked by a hill**: the whole network goes down.
+
+---
+
+## 11. Detail views (from the first design round)
+
+### 11.1 Spectrum explorer
 - Log-scale ruler 3 kHz → 300 GHz with ITU bands (VLF, LF, MF, HF, VHF, UHF, SHF, EHF).
 - Services as chips: AM, shortwave, FM, airband, 4G/5G, GPS, Wi-Fi 2.4/5/6 GHz, satellite C/X/Ku/Ka,
   microwave links, E-band.
@@ -361,7 +447,7 @@ Values are typical, simplified for teaching.
   why it lives there. (Iris thinks visually in zooming images; the zoom is a key teaching device.)
 - A thin spectrum strip at the top of other views shows where you are.
 
-### 9.2 Link builder + advisor
+### 11.2 Link builder + advisor
 - Transmitter → Channel → Receiver blocks; each setting editable.
 - Link budget "waterfall" chart from TX power through gains/losses to RX level, with the noise floor and SNR.
 - **Advisor**: technology profiles hold typical ranges, regulatory limits and vendor-datasheet-style values;
@@ -371,7 +457,7 @@ Values are typical, simplified for teaching.
   20 dBm shown dashed for comparison. Buttons like "Set to typical 20 dBm".
 - Regulatory values are simplified FCC/ETSI for teaching; check the local regulator (UAE: TDRA).
 
-### 9.3 Symbol lab (QAM slow motion)
+### 11.3 Symbol lab (QAM slow motion)
 - Choose QPSK / 16 / 64 / 256 / 1024-QAM. **64-QAM = 6 bits per symbol** (2⁶ = 64).
 - Type bits; they are grouped per symbol; each group lights its point on the constellation.
   First half of bits → I level, second half → Q level, **Gray-coded** (neighbours differ by one bit).
@@ -379,7 +465,7 @@ Values are typical, simplified for teaching.
 - The carrier is drawn per symbol: **frequency never changes; only amplitude and phase jump** at symbol edges.
   I and Q traces shown underneath. Step / play / slow-motion controls.
 
-### 9.4 Analyzer
+### 11.4 Analyzer
 - Spectrum analyzer (centre frequency, span, RBW), noise floor, occupied bandwidth, markers, interferer.
 - Waterfall (newest on top) — e.g. an interferer that comes and goes.
 - Received constellation spreading into clouds as SNR drops; readouts SNR, EVM, BER; verdict such as
@@ -388,10 +474,19 @@ Values are typical, simplified for teaching.
 
 ---
 
-## 10. Architecture and current code
+## 12. Architecture and current code
 
 - **Backend**: Python, FastAPI, NumPy. **Data**: YAML (bands, technology profiles), validated on load.
 - **Front end**: web page (not built yet; design first).
+- **Decided (2026-12-01)**: the **simulation runs in the browser** (TypeScript) so dragging updates instantly.
+  The Python engine's tests become the **reference values** to check the TypeScript maths against; Python can
+  still serve the detail views later.
+- **Map**: SVG drawing with **hidden height data** underneath, plus a **canvas layer for heat maps**. No full map
+  library (overkill for a fictional map).
+- **Propagation model**: free-space loss; terrain line of sight from the height data plus single-ridge
+  (knife-edge) diffraction loss; clutter loss by land cover; rain and fog loss from the standard ITU tables
+  (ITU-R P.838 rain, P.840 fog/cloud); satellite slant range by elevation.
+- Packaging unchanged: the Docker image serves the static front end.
 - **Packaging/release**: same as Scanarr — Docker image, GitHub Actions CI on PRs, publishing a GitHub
   release tagged `vX.Y.Z` (must match `app/version.py`) builds `ghcr.io/mohammed-iris/rf-lab:X.Y.Z` and
   `:latest` for amd64 + arm64. RF Lab keeps no data, so following `:latest` in compose is fine.
@@ -421,10 +516,8 @@ Rough size: medium (≈10–15k lines), similar to Scanarr plus a map; a few ses
 
 ---
 
-## 11. Open questions
+## 13. Open questions
 
-- **Zoom depth**: region → valley/island only, or into buildings (indoor Wi-Fi)? Indoor is a different kind of
-  simulation.
 - **Game or sandbox**: missions with goals ("get MP-1 talking to HQ through the mountains") vs free play.
   Current lean: sandbox with the communication goal of §3.2.
 - **How links get made** — decided (§4.3): heat maps, two-way closure.
@@ -433,15 +526,13 @@ Rough size: medium (≈10–15k lines), similar to Scanarr plus a map; a few ses
   comm window; dashboard contents (§6.2).
 - Decided: environmental parameters (§7 Environment) — terrain and land cover fixed by the map; rain and fog
   global, adjustable in Config and Live.
-- Which device settings the MVP panel exposes (rest default).
-- Where the simulation runs (browser vs Python backend), map rendering approach, propagation model details.
-- Reference test scenarios with expected results (acceptance tests).
-- Save / load scenarios as a file.
-- **Which map scenarios first** (islands, mountains, fog, urban, rural).
+- Decided 2026-12-01: Config panel fields (§6.1a), save/load (§6.1b), map region and zoom (§3.1a), teaching
+  topics and MVP depth (§9), acceptance scenarios (§10), browser simulation / SVG + canvas / propagation model
+  (§12).
 - Later features: TCP toggle, stream priority, multiple stream types, LEO constellation (3–4 satellites), sector
   antennas, satellite fallback for cluster members, HF/ionosphere, sea state.
 
-## 12. Working agreements
+## 14. Working agreements
 
 - **Design first.** Do not write feature code until Iris says the design is ready; discuss ideas and mock
   screens first.
