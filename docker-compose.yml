@@ -1,0 +1,9 @@
+# RF Lab keeps no data (scenarios are saved as files in your browser), so following :latest is safe.
+# Update: docker compose pull && docker compose up -d
+services:
+  rf-lab:
+    image: ghcr.io/mohammed-iris/rf-lab:latest
+    container_name: rf-lab
+    ports:
+      - "9800:9800"
+    restart: unless-stopped

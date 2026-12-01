@@ -110,7 +110,7 @@ export interface SatBandPreset {
   leo: { gtDbK: number; eirpDbw: number };
 }
 export const SAT_BANDS: Record<SatBand, SatBandPreset> = {
-  Ku: { upMHz: 14000, downMHz: 12000, carrierHz: 5e6, transponderHz: 36e6, geo: { gtDbK: 6, eirpDbw: 50 }, leo: { gtDbK: -12, eirpDbw: 36 } },
+  Ku: { upMHz: 14000, downMHz: 12000, carrierHz: 5e6, transponderHz: 36e6, geo: { gtDbK: 9, eirpDbw: 50 }, leo: { gtDbK: -9, eirpDbw: 36 } },
   Ka: { upMHz: 30000, downMHz: 20000, carrierHz: 10e6, transponderHz: 100e6, geo: { gtDbK: 14, eirpDbw: 56 }, leo: { gtDbK: -4, eirpDbw: 42 } },
 };
 export const TOWER_SAT_TERMINAL = { dishM: 0.98, bucW: 4 };

@@ -77,13 +77,14 @@ export function advise(s: Scenario, ev: Evaluation): Advice[] {
   for (const f of ev.flows) {
     if (!f.connected) continue;
     const l = ev.links.find((x) => x.id === f.routeLinks[0]);
-    if (l && l.kind === "mesh" && l.marginDb < 3) {
+    const edge = l ? l.snrDb - 5 : 99; // dB above the lowest modulation (edge of coverage)
+    if (l && l.kind === "mesh" && edge < 3) {
       const a = assets(s).find((x) => x.id === f.assetId)!;
       const other = l.a === a.id ? l.b : l.a;
-      const need = 3 - l.marginDb;
+      const need = 3 - edge;
       // ≈ 40 log d for ground radios: distance factor for `need` dB
       const factor = 10 ** (-need / 40);
-      out.push({ level: "warn", subject: a.id, title: `${a.name}: weak link to ${name(other)} (${l.marginDb.toFixed(1)} dB margin)`, detail: `Moving about ${(l.distanceKm * (1 - factor)).toFixed(1)} km closer would add ${need.toFixed(1)} dB (ground-radio loss grows ≈ 40·log₁₀ of distance). Raising the tower also helps.` });
+      out.push({ level: "warn", subject: a.id, title: `${a.name}: at the edge of coverage to ${name(other)} (${edge.toFixed(1)} dB above the lowest modulation)`, detail: `Moving about ${(l.distanceKm * (1 - factor)).toFixed(1)} km closer would add ${need.toFixed(1)} dB (ground-radio loss grows ≈ 40·log₁₀ of distance). Raising the tower also helps.` });
     }
   }
 

@@ -156,11 +156,7 @@ function microwaveLink(s: Scenario): Link | null {
   const noise = noiseFloorDbm(band.bwHz, MW_NOISE_FIGURE);
   const rx = band.txDbm + 2 * g - path.totalDb;
   const snr = rx - noise;
-  const terms: LossTerm[] = [
-    { label: "TX power", db: -band.txDbm, formula: `${band.txDbm} dBm (typical for ${mw.band} GHz)` },
-    { label: "Dish gains", db: -2 * g, formula: `2 × ${mw.dishM} m dish at ${mw.band} GHz = 2 × ${g.toFixed(1)} dBi` },
-    ...path.terms,
-  ];
+  const terms: LossTerm[] = path.terms;
   let reason: string | undefined;
   if (path.fresnelClearance < 0.6)
     reason = path.los
