@@ -493,7 +493,20 @@ Reference set-ups with expected results; they become the acceptance tests.
     available".
   - The Python engine becomes test reference values only; the app itself is browser code. A server returns only
     if a later feature needs one (e.g. sharing scenarios online).
-  - Proposed alongside (not yet confirmed): the same build as a Docker image on `ghcr.io` for the NAS / offline use.
+  - **Also a Docker image (decided)**: the same build packaged as `ghcr.io/mohammed-iris/rf-lab` (`:X.Y.Z` and
+    `:latest`, amd64 + arm64) for the NAS, laptop or offline use. A tiny web server (e.g. nginx-alpine) serves
+    the static files on port **9800**. No data is stored, so following `:latest` is safe and no in-app updater
+    is needed. The release workflow publishes both targets from one build.
+  - **Install and run steps** (to go into the README when built):
+    - *Any machine with Docker*: `docker run -d --name rf-lab -p 9800:9800 --restart unless-stopped
+      ghcr.io/mohammed-iris/rf-lab:latest`, then open `http://<machine-ip>:9800`.
+    - *Docker Compose*: a `docker-compose.yml` with that image and port; `docker compose up -d`.
+    - *UGREEN NAS (Docker app)*: Image → add `ghcr.io/mohammed-iris/rf-lab:latest` → create container → map port
+      9800 → start → open `http://<nas-ip>:9800`.
+    - *Windows (Docker Desktop)*: same `docker run` command in PowerShell; open `http://localhost:9800`.
+    - *Update*: `docker compose pull && docker compose up -d` (or pull the image again in the NAS app and
+      recreate the container).
+    - *Remove*: `docker rm -f rf-lab`.
   - Later options: installable offline app (PWA), a small server for shared scenarios.
 - **Packaging/release**: same as Scanarr — Docker image, GitHub Actions CI on PRs, publishing a GitHub
   release tagged `vX.Y.Z` (must match `app/version.py`) builds `ghcr.io/mohammed-iris/rf-lab:X.Y.Z` and
