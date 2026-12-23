@@ -53,9 +53,17 @@ export function watchInput(redraw: () => void) {
   });
   const on = (type: string, f: (e: Event) => void) => window.addEventListener(type, f, true);
   on("pointerdown", (e) => (held = e.target as Element));
-  for (const t of ["pointerup", "pointercancel", "blur"]) on(t, () => { held = null; catchUp(); });
+  for (const t of ["pointerup", "pointercancel", "blur"]) on(t, (e) => {
+    if (t === "blur" && e.target !== window) return; // only when the whole window loses focus
+    held = null;
+    catchUp();
+  });
   on("input", (e) => (editing = e.target as Element));
-  for (const t of ["change", "focusout"]) on(t, () => { editing = null; catchUp(); });
+  // Wait until the focus has moved on: Tab must land on a field that is still on the page.
+  for (const t of ["change", "focusout"]) on(t, (e) => {
+    editing = e.target as Element;
+    setTimeout(() => { editing = null; catchUp(); });
+  });
 }
 
 /** Rebuild a panel, keeping the keyboard focus where it was. */
