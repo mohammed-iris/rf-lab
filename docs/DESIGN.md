@@ -40,6 +40,11 @@ the link if needed). Its numbers are illustrative worked examples, not engine ou
 
 ### 3.1 Look and feel
 
+- **Controls (2026-12-23)**: every button, field and select is 36 px high (44 px by touch) with 8 px corners; panels have
+  12 px corners; small labels and bars 4 px. The values are `--h`, `--r1`, `--r2` and `--tag` in `src/style.css`.
+  Fonts are bundled, so the app looks the same offline. A panel is never rebuilt under a slider, button or text
+  field that is in use (`rebuild` in `src/ui/dom.ts`).
+
 - **C2 / situational-awareness style**, like a command-and-control system: dark tactical map, grid references,
   node symbols with labels, network list, environment panel, simulation clock and an event log.
 - **Not a plain canvas** (as in EVE-NG or Packet Tracer). It is a **zoomable vector map** of a **fictional,
@@ -503,14 +508,15 @@ Reference set-ups with expected results; they become the acceptance tests.
 - **Deployment (decided 2026-12-01)**: the MVP is a static web app (no server, database or login; scenarios
   saved as files). It is published on **GitHub Pages, public** (the repo is public; anyone with the link can use it).
   - Release flow, same habit as Scanarr: every PR runs the tests and the acceptance scenarios and builds a
-    preview; publishing a release `vX.Y.Z` updates the Pages site; the app shows its version and "new version
+    preview; merging to `main` updates the Pages site (changed 2026-12-23: GitHub does not let a
+    tag publish Pages here, so v0.1.0 never went online); a release `vX.Y.Z` publishes the Docker image; the app shows its version and "new version
     available".
   - The Python engine becomes test reference values only; the app itself is browser code. A server returns only
     if a later feature needs one (e.g. sharing scenarios online).
   - **Also a Docker image (decided)**: the same build packaged as `ghcr.io/mohammed-iris/rf-lab` (`:X.Y.Z` and
     `:latest`, amd64 + arm64) for the NAS, laptop or offline use. A tiny web server (e.g. nginx-alpine) serves
     the static files on port **9800**. No data is stored, so following `:latest` is safe and no in-app updater
-    is needed. The release workflow publishes both targets from one build.
+    is needed. `pages.yml` publishes the site, `release.yml` the image.
   - **Install and run steps** (to go into the README when built):
     - *Any machine with Docker*: `docker run -d --name rf-lab -p 9800:9800 --restart unless-stopped
       ghcr.io/mohammed-iris/rf-lab:latest`, then open `http://<machine-ip>:9800`.

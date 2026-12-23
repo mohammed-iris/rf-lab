@@ -30,9 +30,13 @@ type Listener = (why: string) => void;
 function loadSaved(): Scenario {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (raw) return parseScenario(raw);
+    if (raw) {
+      const s = parseScenario(raw);
+      advise(s, evaluate(s, 0)); // a saved scenario that can't be worked out must not block the app
+      return s;
+    }
   } catch {
-    /* private window or blocked storage: start from the example */
+    /* private window, blocked storage or a damaged save: start from the example */
   }
   return baseline();
 }

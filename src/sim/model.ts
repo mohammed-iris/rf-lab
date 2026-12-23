@@ -174,7 +174,14 @@ export const findCc = (s: Scenario) => s.nodes.find((n): n is CommandCenter => n
 export const findGs = (s: Scenario) => s.nodes.find((n): n is GroundStation => n.kind === "gs");
 export const towerOf = (s: Scenario, c: ClusterId) => towers(s).find((t) => t.cluster === c);
 
-/** Validate and normalise a loaded scenario file. Throws with a readable message. */
+const clamp = (v: unknown, min: number, max: number, or: number) =>
+  typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : or;
+const oneOf = <T>(v: unknown, allowed: readonly T[], or: T): T => (allowed.includes(v as T) ? (v as T) : or);
+const words = (v: unknown, max: number, or: string) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : or);
+const keys = <T extends string>(o: Record<T, unknown>) => Object.keys(o) as T[];
+const record = (v: unknown) => (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+
+/** Read a scenario file. Values out of range are corrected, so a damaged file can't stop the app. Throws with a readable message. */
 export function parseScenario(text: string): Scenario {
   let d: unknown;
   try {
@@ -182,22 +189,54 @@ export function parseScenario(text: string): Scenario {
   } catch {
     throw new Error("this file isn't valid JSON");
   }
-  const s = d as Scenario;
-  if (!s || s.version !== 1 || !Array.isArray(s.nodes)) throw new Error("not an RF Lab scenario (version 1)");
+  const s = record(d);
+  if (s.version !== 1 || !Array.isArray(s.nodes)) throw new Error("not an RF Lab scenario (version 1)");
   const base = emptyScenario();
+  const mw = record(s.microwave);
+  const sat = record(s.satellite);
+  const env = record(s.env);
   const out: Scenario = {
     version: 1,
-    name: String(s.name || "Loaded scenario"),
+    name: words(s.name, 80, "Loaded scenario"),
     nodes: [],
-    microwave: { ...base.microwave, ...s.microwave },
-    satellite: { ...base.satellite, ...s.satellite },
-    env: { ...base.env, ...s.env },
+    microwave: {
+      band: oneOf<MwBand>(mw.band, [6, 11, 18, 23, 80], base.microwave.band),
+      dishM: clamp(mw.dishM, 0.3, 1.8, base.microwave.dishM),
+      heightGsM: clamp(mw.heightGsM, 5, 100, base.microwave.heightGsM),
+      heightCcM: clamp(mw.heightCcM, 5, 100, base.microwave.heightCcM),
+    },
+    satellite: {
+      mode: oneOf<SatMode>(sat.mode, ["GEO", "LEO"], base.satellite.mode),
+      band: oneOf<SatBand>(sat.band, ["Ku", "Ka"], base.satellite.band),
+      poolMbps: clamp(sat.poolMbps, 20, 100, base.satellite.poolMbps),
+    },
+    env: { rainMmH: clamp(env.rainMmH, 0, 100, 0), fog: oneOf<Fog>(env.fog, ["none", "light", "dense"], "none") },
   };
-  for (const n of s.nodes) {
-    if (!n || !["cc", "gs", "tower", "asset"].includes(n.kind)) continue;
-    if (!canPlace(n.kind, out)) continue;
+  for (const raw of s.nodes) {
+    const n = record(raw);
+    const kind = n.kind as NodeKind;
+    if (!["cc", "gs", "tower", "asset"].includes(kind) || !canPlace(kind, out)) continue;
     if (typeof n.x !== "number" || typeof n.y !== "number") continue;
-    out.nodes.push({ ...makeNode(n.kind, n.x, n.y, out), ...n, id: n.id || newId(n.kind) } as Node);
+    const node = makeNode(kind, clamp(n.x, 0, 100, 0), clamp(n.y, 0, 80, 0), out);
+    node.name = words(n.name, 16, node.name);
+    node.desc = words(n.desc, 80, "");
+    if (typeof n.id === "string" && n.id && !out.nodes.some((o) => o.id === n.id)) node.id = n.id;
+    if (node.kind === "gs") node.dishM = clamp(n.dishM, 2.4, 9, node.dishM);
+    if (node.kind === "tower") {
+      const other = towers(out)[0]?.cluster;
+      const cluster = oneOf<ClusterId>(n.cluster, ["A", "B"], node.cluster);
+      if (cluster !== other) node.cluster = cluster;
+      node.heightM = clamp(n.heightM, 5, 100, node.heightM);
+      node.txW = clamp(n.txW, 0.5, 100, node.txW);
+      node.band = oneOf<MeshBand>(n.band, keys(MESH_BANDS), node.band);
+    }
+    if (node.kind === "asset") {
+      node.icon = oneOf<AssetIcon>(n.icon, keys(ASSET_PRESET), node.icon);
+      node.membership = oneOf<Membership>(n.membership, ["A", "B", "SATCOM"], node.membership);
+      node.streamMbps = clamp(n.streamMbps, 0.05, 20, node.streamMbps);
+      node.txW = clamp(n.txW, 0.5, 100, node.txW);
+    }
+    out.nodes.push(node);
   }
   return out;
 }
