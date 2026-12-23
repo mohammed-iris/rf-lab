@@ -1,6 +1,6 @@
 // Side panels and the command-center dashboard.
 
-import { h, replace, fmtTime, fmtDuration } from "./dom";
+import { h, rebuild, fmtTime, fmtDuration } from "./dom";
 import type { Store } from "./state";
 import { HEAT_LEGEND } from "./heat";
 import { linkCard } from "./why";
@@ -47,6 +47,8 @@ function select<T extends string | number>(value: T, options: [T, string][], onC
 }
 
 const pct = (x: number) => `${Math.round(x * 100)} %`;
+/** A table row that opens something, by mouse or keyboard. */
+const opens = (go: () => void) => ({ tabindex: 0, onclick: go, onkeydown: (e: KeyboardEvent) => { if (e.key === "Enter") go(); } });
 const levelClass = (l: string) => `lvl-${l}`;
 
 // --- left panel ---------------------------------------------------------------------------------------------
@@ -85,7 +87,11 @@ export function renderLeft(el: HTMLElement, store: Store) {
 
   // environment: both modes
   parts.push(section("Weather",
-    field(`Rain: ${sc.env.rainMmH} mm/h`, h("input", { type: "range", min: 0, max: 100, step: 5, value: sc.env.rainMmH, oninput: (e: Event) => store.patchScenario((s) => (s.env.rainMmH = Number((e.target as HTMLInputElement).value)), `rain ${(e.target as HTMLInputElement).value} mm/h`, true) }), "fades satellite and microwave above ≈10 GHz; UHF mesh doesn't notice"),
+    field(`Rain: ${sc.env.rainMmH} mm/h`, h("input", { type: "range", min: 0, max: 100, step: 5, value: sc.env.rainMmH, oninput: (e: Event) => {
+      const slider = e.target as HTMLInputElement;
+      slider.parentElement!.querySelector(".flabel")!.textContent = `Rain: ${slider.value} mm/h`;
+      store.patchScenario((s) => (s.env.rainMmH = Number(slider.value)), `rain ${slider.value} mm/h`, true);
+    } }), "fades satellite and microwave above ≈10 GHz; UHF mesh doesn't notice"),
     field("Fog", select<Fog>(sc.env.fog, [["none", "None"], ["light", "Light"], ["dense", "Dense"]], (v) => store.patchScenario((s) => (s.env.fog = v), `fog ${v}`, true)), "matters mainly at 80 GHz"),
   ));
 
@@ -117,7 +123,7 @@ export function renderLeft(el: HTMLElement, store: Store) {
     h("label", { class: "check" }, h("input", { type: "checkbox", checked: st.layers.labels, onchange: () => { st.layers.labels = !st.layers.labels; store.emit("layers"); } }), "Labels"),
     live ? h("label", { class: "check" }, h("input", { type: "checkbox", checked: st.layers.packets, onchange: () => { st.layers.packets = !st.layers.packets; store.emit("layers"); } }), "Packet flow") : null,
   ));
-  replace(el, parts);
+  rebuild(el, parts);
 }
 
 function elevationBar(el: number) {
@@ -143,7 +149,7 @@ export function renderRight(el: HTMLElement, store: Store) {
     if (n) top = st.mode === "config" ? nodeForm(store, n) : nodeLive(store, n);
   }
   if (!top) top = section("Advisor", adviceList(st.advice, store), st.advice.length ? null : h("p", { class: "hint" }, "No warnings. Select a node or a link to see its details and the numbers behind it."));
-  replace(el, top, log);
+  rebuild(el, top, log);
 }
 
 function adviceList(list: Advice[], store?: Store) {
@@ -248,7 +254,7 @@ export function renderBottom(el: HTMLElement, store: Store) {
   const assetRows = assets(sc).map((a: Asset) => {
     const f = ev.flows.find((x) => x.assetId === a.id)!;
     const status = !f.connected ? "down" : f.lossPct > 1 ? "warn" : "ok";
-    return h("tr", { class: `st-${status}`, onclick: sel(a.id) },
+    return h("tr", { class: `st-${status}`, ...opens(sel(a.id)) },
       h("td", {}, h("span", { class: `dot ${status}` }), a.name),
       h("td", {}, a.membership === "SATCOM" ? "SATCOM" : `Cl. ${a.membership}`),
       h("td", { class: "mono" }, gridRef(a.x, a.y)),
@@ -302,11 +308,11 @@ export function renderBottom(el: HTMLElement, store: Store) {
     ),
   );
 
-  replace(el, header, h("div", { class: "dash-main" }, sharedTable, table));
+  rebuild(el, header, h("div", { class: "dash-main" }, sharedTable, table));
 }
 
 function infraRow(name: string, role: string, pos: string, link: string, load: string, ok: boolean, onclick?: () => void) {
-  return h("tr", { class: ok ? "st-ok" : "st-down", onclick }, h("td", {}, h("span", { class: `dot ${ok ? "ok" : "down"}` }), name), h("td", {}, role), h("td", { class: "mono" }, pos), h("td", {}, link), h("td", { class: "mono" }, load));
+  return h("tr", { class: ok ? "st-ok" : "st-down", ...(onclick ? opens(onclick) : {}) }, h("td", {}, h("span", { class: `dot ${ok ? "ok" : "down"}` }), name), h("td", {}, role), h("td", { class: "mono" }, pos), h("td", {}, link), h("td", { class: "mono" }, load));
 }
 
 export { towerOf };

@@ -1,10 +1,18 @@
+import "@fontsource/inter/latin-400.css";
+import "@fontsource/inter/latin-500.css";
+import "@fontsource/inter/latin-600.css";
+import "@fontsource/jetbrains-mono/latin-400.css";
+import "@fontsource/jetbrains-mono/latin-600.css";
+import "@fontsource/jetbrains-mono/latin-700.css";
+import "@fontsource/space-grotesk/latin-600.css";
+import "@fontsource/space-grotesk/latin-700.css";
 import "./style.css";
 import { Store } from "./ui/state";
 import { MapView } from "./ui/mapview";
 import { renderBottom, renderLeft, renderRight } from "./ui/panels";
 import { EXAMPLES } from "./sim/examples";
 import { parseScenario } from "./sim/model";
-import { h } from "./ui/dom";
+import { h, watchInput } from "./ui/dom";
 
 declare const __APP_VERSION__: string;
 const REPO = "mohammed-iris/rf-lab";
@@ -67,6 +75,8 @@ function renderScale() {
 }
 
 function renderAll() {
+  modeBtns.config.setAttribute("aria-pressed", String(store.st.mode === "config"));
+  modeBtns.live.setAttribute("aria-pressed", String(store.st.mode === "live"));
   modeBtns.config.classList.toggle("active", store.st.mode === "config");
   modeBtns.live.classList.toggle("active", store.st.mode === "live");
   document.body.dataset.mode = store.st.mode;
@@ -128,11 +138,13 @@ requestAnimationFrame(frame);
 
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
+    (document.activeElement as HTMLElement | null)?.blur();
     store.startPlacing(null);
     store.select(null);
   }
 });
 
+watchInput(renderAll);
 renderAll();
 
 // --- new version available? -----------------------------------------------------------------------------------
@@ -147,10 +159,10 @@ fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accep
       for (let i = 0; i < 3; i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) > (pb[i] ?? 0);
       return false;
     };
-    if (latest && newer(latest, __APP_VERSION__)) {
+    if (/^\d+\.\d+\.\d+$/.test(latest) && newer(latest, __APP_VERSION__)) {
       const a = $<HTMLAnchorElement>("update");
       a.hidden = false;
-      a.href = d.html_url;
+      a.href = `https://github.com/${REPO}/releases/latest`;
       a.textContent = `v${latest} available`;
     }
   })

@@ -12,7 +12,7 @@ Every number can be clicked to see the formula behind it. The full design is in 
 
 ## Use it
 
-**Online:** the latest release is published on GitHub Pages: <https://mohammed-iris.github.io/rf-lab/>
+**Online:** <https://mohammediris.com/rf-lab/>, updated whenever `main` changes
 
 **With Docker** (NAS, laptop, offline). The image serves the app on port 9800 and stores no data; scenarios are
 saved as files from your browser.
