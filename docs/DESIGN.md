@@ -507,6 +507,8 @@ Reference set-ups with expected results; they become the acceptance tests.
   (ITU-R P.838 rain, P.840 fog/cloud); satellite slant range by elevation.
 - **Deployment (decided 2026-12-01)**: the MVP is a static web app (no server, database or login; scenarios
   saved as files). It is published on **GitHub Pages, public** (the repo is public; anyone with the link can use it).
+  The page head carries the search title, description, link preview and structured data; the project page is
+  `/apps/rf-lab/` in the main site's repo, which also lists this address in its sitemap (decided 2026-12-24).
   - Release flow, same habit as Scanarr: every PR runs the tests and the acceptance scenarios and builds a
     preview; merging to `main` updates the Pages site (changed 2026-12-23: GitHub does not let a
     tag publish Pages here, so v0.1.0 never went online); a release `vX.Y.Z` publishes the Docker image; the app shows its version and "new version
